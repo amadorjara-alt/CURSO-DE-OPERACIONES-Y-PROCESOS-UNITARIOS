@@ -133,3 +133,15 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 .equation-panel{min-width:0;overflow-x:auto;color:#f5f7fa;background:#101e2b;border:1px solid #30485a;border-radius:8px;padding:10px 12px;margin:8px 0 12px}
 .equation-panel math{font-size:clamp(16px,2vw,22px);margin:9px auto}
 @media(max-width:500px){#weekly-streams-layout{grid-template-columns:1fr}.process-boundary{padding:10px}}
+
+#weekly-streams-layout.diagram-scroll,.diagram-scroll{display:block;overflow-x:auto;padding:0}
+.diagram-scroll svg{width:100%;height:auto;min-width:560px;display:block;background:#091824;border:1px solid #32495b;border-radius:10px}
+.diagram-scroll svg text{font-family:system-ui,sans-serif}
+.diagram-caption{fill:#acccdf;font-size:12px;font-weight:700;letter-spacing:.045em}
+.diagram-equipment{fill:#e6fafd;font-size:18px;font-weight:750}
+.diagram-stream{fill:#ebf6fc;font-size:13.5px;font-weight:700}
+.diagram-value{fill:#c2e0e9;font-size:12px}
+
+#weekly-balance-panel .diagram-scroll{max-width:900px;margin-inline:auto}
+#weekly-balance-panel .case-table{max-width:900px;margin-inline:auto}
+#weekly-balance-equations{max-width:900px;margin-inline:auto}

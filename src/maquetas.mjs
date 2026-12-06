@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { byId as $ } from './dom.mjs?v=20261206-3';
+import { byId as $ } from './dom.mjs?v=20261206-4';
 
 const frame = $('weekly-view');
 const selector = $('weekly-equipment');
@@ -265,6 +265,28 @@ function machine(group, kind) {
       }
       break;
     case 'exchanger': platePack(group, hot); break;
+    case 'traydryer':
+      box(group,[1.65,1.98,.90],dark,0,1.08,-.22);
+      for(const x of [-.89,.89])box(group,[.13,1.98,1.16],metal,x,1.08,.06);
+      for(let j=0;j<4;j++){
+        const y=.52+j*.39;
+        box(group,[1.55,.07,.99],metal,0,y,.2);
+        for(let i=0;i<4;i++)box(group,[.20,.095,.40],hot,-.55+i*.36,y+.08,.19);
+      }
+      cylinder(group,.20,.52,cold,[-1.05,1.49,-.20],'x');
+      cylinder(group,.20,.52,accent,[1.05,1.49,-.20],'x');
+      break;
+    case 'filterpress':
+      for(let i=0;i<11;i++)box(group,[.064,1.05,1.00],i%2?cold:metal,-.66+i*.133,1.06,0);
+      for(const x of [-.84,.84])box(group,[.18,1.23,1.18],dark,x,1.06,0);
+      for(const z of [-.55,.55])cylinder(group,.045,1.9,metal,[0,.73,z],'x');
+      line(group,[[0,.52,0],[0,.43,.8],[0,.43,1.23]],cold,.09);
+      break;
+    case 'wall':
+      box(group,[.48,1.9,1.31],0xa1785e,-.19,1.08,0);
+      for(let i=0;i<8;i++)box(group,[.25,.21,1.31],i%2?0xcfba69:0xbda45d,.23,.27+i*.23,0);
+      box(group,[.08,1.9,1.37],metal,.40,1.08,0);
+      break;
     case 'dryer':
       cylinder(group, .68, 1.92, metal, [0, 1.03, 0], 'x');
       for (const x of [-.62, .62]) { cylinder(group, .73, .12, dark, [x, 1.03, 0], 'x'); flange(group,x,1.03,0,.19); }
@@ -391,6 +413,29 @@ function rebuild(activity) {
     route=[[-4,.91,0],[-2.5,.91,0],[0,.91,0],[2.5,.91,0],[4,.91,0]];
     line(model,route.slice(0,3),hot);
     line(model,route.slice(2),cold);
+  } else if (['water-boiler','traydryer','filterpress','distillation','splitter','reactor-combustion','wall'].includes(activity.type)) {
+    const kinds={
+      'water-boiler':['Tanque de vaporización','evaporator','El calentamiento sensible precede a la formación de vapor.'],
+      traydryer:['Secador de bandejas','traydryer','El aire cruza las bandejas y transporta la humedad retirando agua del sólido.'],
+      filterpress:['Filtro prensa','filterpress','Las placas soportan el medio filtrante y retienen la torta.'],
+      distillation:['Columna de destilación','column','El producto superior y el de fondos tienen composiciones diferentes.'],
+      splitter:['Separador de corrientes','column','La alimentación se distribuye entre dos salidas.'],
+      'reactor-combustion':['Reactor','reactor','Reaccionan metano y oxígeno. El nitrógeno acompaña la corriente.'],
+      wall:['Pared y aislante','wall','Cada capa añade una resistencia térmica en serie.']
+    };
+    const [name,kind,detail]=kinds[activity.type];
+    machine(device(name,detail),kind);
+    route=[[-3.45,1.02,0],[0,1.02,0],[3.45,1.02,0]];
+    line(model,route,activity.type==='wall'?hot:cold);
+    if(['filterpress','distillation','splitter','water-boiler','traydryer'].includes(activity.type)){
+      const vertical=activity.type==='filterpress'? .46 : activity.type==='distillation'?2.54:1.8;
+      const branch=[[0,1.02,0],[0,vertical,.0],[0,vertical,1.25],[2.8,vertical,1.25]];
+      auxiliary.push(branch);line(model,branch,accent);
+    }
+    if(activity.type==='reactor-combustion'){
+      const air=[[-3.35,1.12,-1.3],[-.74,1.12,-1.3],[0,1.02,0]];
+      auxiliary.push(air);line(model,air,accent);
+    }
   } else if (activity.type === 'quinoa') {
     const stages = [
       ['Limpieza y selección', 'Operación mecánica. Retira impurezas y clasifica el grano.', 'grader'],
@@ -428,7 +473,14 @@ function rebuild(activity) {
       purge:'Mezclador → proceso → separador. El rechazo se divide en retorno y purga.',
       absorber:'El gas asciende; el solvente líquido desciende hacia la salida inferior.',
       'crystal-cool':'Alimentación → cristalizador → licor madre. Los cristales salen por la parte inferior.',
-      'crystal-evap':'Alimentación → cristalizador → licor madre. El vapor sale por arriba y los cristales salen por abajo.'
+      'crystal-evap':'Alimentación → cristalizador → licor madre. El vapor sale por arriba y los cristales salen por abajo.',
+      'water-boiler':'Agua → tanque → salida de vapor',
+      traydryer:'Sólido húmedo y aire → bandejas → producto seco y aire húmedo',
+      filterpress:'Suspensión → medio filtrante → torta y filtrado',
+      distillation:'Alimentación → columna → destilado y fondos',
+      splitter:'Alimentación → separador → producto y residuo',
+      'reactor-combustion':'Metano y aire → reactor → gases',
+      wall:'Calor → pared → aislante → lado frío'
     };
     const sequence=specialPaths[activity.type]??
       (activity.type==='chiller'?[...names,names[0]].join(' → '):names.join(' → '));

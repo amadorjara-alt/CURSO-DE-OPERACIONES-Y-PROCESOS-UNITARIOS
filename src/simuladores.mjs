@@ -1,5 +1,5 @@
-import { humidity, friction, moistAirState } from './calculos.mjs?v=20261206-3';
-import { format } from './dom.mjs?v=20261206-3';
+import { humidity, friction, moistAirState } from './calculos.mjs?v=20261206-4';
+import { format } from './dom.mjs?v=20261206-4';
 
 const f = value => format.format(value);
 const field = (label, unit, value, min = 0, max = Infinity, step = 'any') =>
@@ -620,13 +620,132 @@ const coolingAir = {
   }
 };
 
+
+const tap = (title,detail,tone='material') => ({title,detail,tone});
+const show = (value,unit)=>f(value)+' '+unit;
+const thermal = (title,detail)=>tap(title,detail,'energy');
+const overview = (result,inlets,outlets,eq) => ({...result,overview:{inlets,outlets,eq}});
+
+const waterEvaporation={
+  name:'Calentamiento y vaporización de agua',type:'water-boiler',
+  brief:'Se calienta un lote de agua hasta 100 °C a presión atmosférica y luego se vaporiza una parte.',
+  instructions:['Sigue la entrada de calor desde la base del tanque y la descarga superior de vapor.','Separa el calor sensible de la vaporización y cierra el balance del lote.'],
+  inputs:[positive('Masa inicial de agua','kg',100),field('Temperatura inicial','°C',20,0,100),
+    percent('Fracción vaporizada',15),positive('Calor latente a la ebullición','kJ/kg',2257)],
+  formula:'m_v = m_0 · x   m_l = m_0 − m_v   Q_s = m_0 c_p(100−T_i)   Q_v = m_v λ',
+  check:'Pon la fracción vaporizada en 0 %. Queda el calor sensible y el balance de masa da la masa líquida inicial.',
+  solve([feed,t,percentV,latent]){
+    const vapor=feed*percentV/100,liquid=feed-vapor,qs=feed*4.18*(100-t),qv=vapor*latent;
+    return overview(answer([metric('Agua líquida restante',liquid,'kg'),metric('Vapor formado',vapor,'kg'),metric('Calor sensible',qs,'kJ'),
+      metric('Calor latente',qv,'kJ'),metric('Calor total',qs+qv,'kJ')],
+      ['Multiplica la masa inicial por la fracción vaporizada: '+show(vapor,'kg')+'.',
+       'Usa cp ≈ 4,18 kJ/(kg·K) y ΔT = '+f(100-t)+' K. Calor sensible: '+show(qs,'kJ')+'.',
+       'Añade el calor latente del vapor, '+show(qv,'kJ')+', y comprueba m inicial = m líquida + m vapor.']),
+      [tap('Agua inicial',show(feed,'kg')),thermal('Calor suministrado',show(qs+qv,'kJ'))],
+      [tap('Vapor',show(vapor,'kg')),tap('Líquido en el tanque',show(liquid,'kg'))],'m_0 = m_l + m_v   Q = Q_s + Q_v');
+  }
+};
+
+function binaryCase(name,type,defaultValues,first,second){
+  const filtration=type==='filterpress',distillation=type==='distillation';
+  return {
+    name,type,brief:filtration?'Separa una suspensión en torta húmeda y filtrado.':
+      distillation?'Una columna separa una alimentación binaria en destilado y fondos.':'Reparte una alimentación entre dos corrientes con composiciones conocidas.',
+    instructions:[filtration?'Identifica el medio filtrante y sigue por separado la torta y el líquido.':
+      distillation?'Localiza la entrada central, el destilado superior y la corriente de fondos.':'Sigue la alimentación hasta el divisor y ubica ambas salidas.',
+      'Plantea el balance global y el balance de un componente. Sustituye las fracciones másicas y despeja los caudales.'],
+    inputs:[positive('Alimentación','kg/h',defaultValues[0]),percent('Componente en la alimentación',defaultValues[1]),
+      percent('Componente en '+first.toLowerCase(),defaultValues[2]),percent('Componente en '+second.toLowerCase(),defaultValues[3])],
+    formula:'F = P + R   F x_F = P x_P + R x_R   P = F(x_F−x_R)/(x_P−x_R)',
+    check:'Con la composición de entrada fija, cambia la pureza de la primera salida y observa cómo se redistribuye el caudal.',
+    solve([feed,xf,xp,xr]){
+      if(xp<=xr||xf<xr||xf>xp)throw Error('La salida enriquecida debe tener una composición mayor a la segunda salida. La alimentación debe quedar entre ambas.');
+      const product=feed*(xf-xr)/(xp-xr),reject=feed-product;
+      return overview(answer([metric(first,product,'kg/h'),metric(second,reject,'kg/h'),metric('Componente recuperado en '+first.toLowerCase(),product*xp/100,'kg/h')],
+        ['Define F = '+show(feed,'kg/h')+'. El balance total es F = P + R.',
+         'Sustituye las composiciones en el balance del componente: xF = '+f(xf/100)+', xP = '+f(xp/100)+' y xR = '+f(xr/100)+'.',
+         'Despeja P = '+show(product,'kg/h')+' y usa R = F − P. Comprueba que salen '+show(product*xp/100+reject*xr/100,'kg/h')+' del componente.']),
+        [tap('F · Alimentación',show(feed,'kg/h')+' · '+show(xf,'%'))],
+        [tap('P · '+first,show(product,'kg/h')+' · '+show(xp,'%')),tap('R · '+second,show(reject,'kg/h')+' · '+show(xr,'%'))],
+        'F = P + R   F x_F = P x_P + R x_R');
+    }
+  };
+}
+const batchDryer={
+  name:'Secador de bandejas · humedad en base húmeda',type:'traydryer',
+  brief:'Un lote de producto húmedo pierde agua. La masa de sólidos secos se conserva.',
+  instructions:['Sigue el aire por las bandejas. El agua deja el sólido y se incorpora a la corriente de aire.','Calcula la masa seca, el producto final y el agua retirada usando humedad en base húmeda.'],
+  inputs:[positive('Masa de producto húmedo','kg',450),field('Humedad inicial, base húmeda','%',60,0,99.99),
+    field('Humedad final, base húmeda','%',12,0,99.99)],
+  formula:'m_s = m_i(1−X_i)   m_f = m_s/(1−X_f)   m_ev = m_i − m_f',
+  check:'Pon la humedad final en 0 %. El producto pesa lo mismo que los sólidos secos.',
+  solve([initial,xi,xf]){
+    if(xf>xi)throw Error('La humedad final debe ser igual o menor a la inicial en este secado.');
+    const dry=initial*(1-xi/100),product=dry/(1-xf/100),water=initial-product;
+    return overview(answer([metric('Sólidos secos',dry,'kg'),metric('Producto final',product,'kg'),metric('Agua evaporada',water,'kg'),
+      metric('Agua residual',product-dry,'kg')],
+      ['Multiplica la masa inicial por la fracción seca: '+f(initial)+' · (1−'+f(xi/100)+') = '+show(dry,'kg')+'.',
+       'Divide por la fracción seca final, '+f(1-xf/100)+', para obtener '+show(product,'kg')+'.',
+       'Resta la masa final de la inicial. La diferencia es agua evaporada.']),
+      [tap('Sólido húmedo',show(initial,'kg')+' · '+show(xi,'%')),tap('Aire caliente','Aporta energía y transporta humedad')],
+      [tap('Producto final',show(product,'kg')+' · '+show(xf,'%')),tap('Aire húmedo','Agua ganada: '+show(water,'kg'))],
+      'm_s = m_i(1−X_i) = m_f(1−X_f)   m_i = m_f + m_ev');
+  }
+};
+
+const methane={
+  name:'Combustión de metano con aire · balance molar',type:'reactor-combustion',
+  brief:'Calcula la combustión completa de la fracción convertida de metano en un reactor continuo. Se modela aire seco con 3,76 mol de N₂ por mol de O₂.',
+  instructions:['Identifica las líneas de metano y aire hacia el reactor y la salida común de gases.','Calcula el limitante, el avance y el flujo molar de cada especie.'],
+  inputs:[positive('CH₄ alimentado','mol/s',5),positive('O₂ alimentado con el aire','mol/s',15),percent('Conversión del limitante',100)],
+  formula:'CH₄ + 2O₂ → CO₂ + 2H₂O   ξ = X · min(ṅCH₄, ṅO₂/2)   ṅ_i,s = ṅ_i,e + ν_i ξ',
+  check:'Reduce el oxígeno por debajo del doble del metano. Comprueba cómo cambia el limitante y aparece metano sin reaccionar.',
+  solve([fuel,oxygen,conversion]){
+    const xi=Math.min(fuel,oxygen/2)*conversion/100,n2=3.76*oxygen,unused=fuel-xi,o2=oxygen-2*xi;
+    const limiter=fuel===oxygen/2?'La mezcla es estequiométrica.':fuel<oxygen/2?'Limita CH₄.':'Limita O₂.';
+    return overview(answer([metric('CH₄ remanente',unused,'mol/s'),metric('O₂ remanente',o2,'mol/s'),
+      metric('CO₂ producido',xi,'mol/s'),metric('H₂O producida',2*xi,'mol/s'),metric('N₂ inerte',n2,'mol/s')],
+      ['Divide cada alimentación por su coeficiente estequiométrico. '+limiter,
+       'Multiplica el avance máximo por la conversión para obtener ξ = '+show(xi,'mol/s')+'.',
+       'Aplica los coeficientes −1, −2, +1 y +2 para calcular las salidas. El nitrógeno permanece inerte.']),
+      [tap('Metano',show(fuel,'mol/s')),tap('Aire seco','O₂: '+show(oxygen,'mol/s')+' · N₂: '+show(n2,'mol/s'))],
+      [tap('Gases de salida','CO₂: '+show(xi,'mol/s')+' · H₂O: '+show(2*xi,'mol/s')),tap('Reactivos remanentes','CH₄: '+f(unused)+' · O₂: '+show(o2,'mol/s'))],
+      'ṅ_i,s = ṅ_i,e + ν_i ξ   ṅN₂,s = ṅN₂,e');
+  }
+};
+
+const wall={
+  name:'Pared plana con aislamiento',type:'wall',
+  brief:'El calor cruza dos capas de material por conducción y pasa al aire por convección en ambos lados.',
+  instructions:['Inspecciona las capas y las dos caras expuestas al aire.','Suma las resistencias en serie y usa la diferencia de temperatura total.'],
+  inputs:[positive('Área de transferencia','m²',10),positive('Espesor de pared','m',.16),
+    positive('Conductividad de pared','W/(m·K)',.72),positive('Espesor de aislante','m',.05),
+    positive('Conductividad de aislante','W/(m·K)',.035),field('Aire caliente','°C',80,-100),
+    field('Aire frío','°C',24,-100),positive('Coeficiente de convección en ambas caras','W/(m²·K)',12)],
+  formula:'R = 2/(hA) + L_p/(k_pA) + L_a/(k_aA)   Q̇ = (T_c−T_f)/R',
+  check:'Duplica el espesor del aislante. Observa cuánto aumenta la resistencia y cuánto cae el flujo de calor.',
+  solve([area,lp,kp,la,ka,hot,cold,h]){
+    const rp=lp/(kp*area),ra=la/(ka*area),rt=2/(h*area)+rp+ra,heat=(hot-cold)/rt;
+    return overview(answer([metric('Resistencia de pared',rp,'K/W'),metric('Resistencia de aislante',ra,'K/W'),
+      metric('Resistencia total',rt,'K/W'),metric('Calor de lado caliente a lado frío',heat/1000,'kW')],
+      ['Calcula R de cada capa = L/(kA).', 'Agrega las dos películas convectivas: 2/(hA). Total: '+show(rt,'K/W')+'.',
+       'Divide el salto térmico entre la resistencia total. Un signo negativo identifica el sentido inverso.']),
+      [thermal('Aire a un lado',show(hot,'°C'))],[thermal('Aire al otro lado',show(cold,'°C')),thermal('Flujo de calor',show(Math.abs(heat)/1000,'kW'))],
+      'ṁa través de la pared = 0   Q̇ = (T_c−T_f)/R');
+  }
+};
+
 export const scenarios = lessons.map((lesson, index) => {
   const alternatives = {
-    2: [sensibleAir, mixAir],
-    3: [bypassCase],
+    2: [sensibleAir, mixAir, waterEvaporation],
+    3: [bypassCase,binaryCase('Separador binario','splitter',[250,32,75,10],'Producto enriquecido','Residuo')],
+    4: [methane],
     6: [recycleCase(false), recycleCase(true)],
-    11: [coolingAir],
-    12: [absorptionCase, crystalCase(false), crystalCase(true)]
+    10: [wall],
+    11: [coolingAir,batchDryer],
+    12: [absorptionCase, crystalCase(false), crystalCase(true),lessons[6],
+      binaryCase('Columna de destilación','distillation',[1000,35,90,10],'Destilado','Fondos'),
+      binaryCase('Filtro prensa','filterpress',[300,10,35,.5],'Torta','Filtrado')]
   }[index];
   return alternatives ? { ...lesson, cases: [lesson, ...alternatives] } : lesson;
 });

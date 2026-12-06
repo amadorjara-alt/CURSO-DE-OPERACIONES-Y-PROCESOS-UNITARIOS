@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Laboratorio virtual de operaciones y procesos unitarios: teoría, balances y simuladores interactivos."><title>OPU Lab | Laboratorio virtual</title><link rel="stylesheet" href="./styles.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./laboratorio.mjs?v=20261206-3"></script><link rel="stylesheet" href="./laboratorio.css?v=20261206-3"></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Laboratorio virtual de operaciones y procesos unitarios: teoría, balances y simuladores interactivos."><title>OPU Lab | Laboratorio virtual</title><link rel="stylesheet" href="./styles.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./laboratorio.mjs?v=20261206-4"></script><link rel="stylesheet" href="./laboratorio.css?v=20261206-4"></head>
 <body><header><a class="brand" href="#inicio"><span class="brand-mark"><img src="./assets/logo-upch.png" alt="Universidad Peruana Cayetano Heredia" width="760" height="252" decoding="async"></span><span>OPU<span class="accent">LAB</span><small>INGENIERÍA DE PROCESOS</small></span></a><nav><a href="#semanas">Clases interactivas</a><a href="#modulos">Semanas del curso</a><a href="#referencias">Bibliografía</a><a href="https://github.com/amadorjara-alt/CURSO-DE-OPERACIONES-Y-PROCESOS-UNITARIOS">GitHub ↗</a></nav></header>
 <main id="inicio"><section class="hero"><div><p class="eyebrow">INGENIERÍA INDUSTRIAL · LABORATORIO VIRTUAL</p><h1>Comprende los procesos.<br><em>Experimenta con la ingeniería.</em></h1><p>Explora balances, transporte de fluidos, transferencia de calor y operaciones de separación mediante modelos interactivos, ecuaciones y casos de aplicación.</p><a class="primary" href="#modulos">Explorar módulos ↓</a> <a class="secondary" href="#semanas">Abrir laboratorio 3D ↓</a></div><div class="hero-art" aria-hidden="true"><svg viewBox="0 0 400 240"><defs><linearGradient id="g"><stop stop-color="#34d5c6"/><stop offset="1" stop-color="#6294ff"/></linearGradient></defs><g stroke="url(#g)" stroke-width="5" fill="none"><path d="M35 105H105V65H200V145H290V105H365"/><rect x="24" y="72" width="45" height="65" rx="10"/><rect x="110" y="35" width="82" height="65" rx="14"/><circle cx="250" cy="145" r="27"/><rect x="312" y="70" width="57" height="70" rx="12"/><path d="M122 52h58m-58 15h58m-58 15h58M239 133l22 24m0-24l-22 24"/></g><g fill="#a7f5ed" font-size="12" font-family="system-ui" text-anchor="middle"><text x="47" y="160">ENTRADA</text><text x="151" y="25">PROCESO</text><text x="250" y="188">CONTROL</text><text x="340" y="160">SALIDA</text></g><circle r="6" fill="#fff"><animateMotion dur="5s" repeatCount="indefinite" path="M35 105H105V65H200V145H290V105H365"/></circle></svg></div></section>
 <section class="stats"><div><b id="count">—</b><span>Módulos interactivos</span></div><div><b>SI</b><span>Unidades coherentes</span></div><div><b>3D</b><span>Equipos 3D</span></div><div><b>Δ</b><span>Resultados paso a paso</span></div></section>
@@ -44,19 +44,7 @@
           <div id="weekly-view"><p>Cargando equipos 3D…</p></div><p id="flow-legend" class="muted">Pulsa Iniciar flujo para seguir las corrientes.</p>
           <label for="weekly-equipment">Inspeccionar equipo</label><select id="weekly-equipment"></select><p id="weekly-detail"></p>
         </div>
-        <div class="panel" id="weekly-balance-panel">
-          <h3>Diagrama del balance</h3>
-          <ol id="weekly-route" class="stream-route" aria-label="Corrientes y resultados del proceso"></ol>
-          <div id="weekly-streams-visual" class="balance-visual" hidden>
-            <div id="weekly-streams-layout"></div>
-            <div id="weekly-balance-equations" class="equation-panel"></div>
-            <p class="muted balance-key"><span>Materia</span><span>Calor, trabajo o pérdida de energía</span></p>
-          </div>
-          <div id="weekly-balance-detail" hidden>
-            <svg id="weekly-balance-graphic" viewBox="0 0 760 284" role="img" aria-label="Diagrama de corrientes con equipos y flechas"></svg>
-            <div class="scroll-table"><table class="case-table"><thead><tr><th scope="col">Corriente</th><th scope="col">Descripción</th><th scope="col">Resultado</th></tr></thead><tbody id="weekly-port-table"></tbody></table></div>
-          </div>
-        </div>
+        
       </div>
       <div class="panel">
         <div class="sectionhead"><h3>Variables y resultados</h3><button id="weekly-reset">Restablecer</button></div>
@@ -72,6 +60,19 @@
         <div class="practice-check"><h3>Prueba rápida</h3><p id="weekly-check"></p></div>
       </div>
     </div>
+    <div class="panel" id="weekly-balance-panel">
+          <h3>Diagrama del balance</h3>
+          <ol id="weekly-route" class="stream-route" aria-label="Corrientes y resultados del proceso"></ol>
+          <div id="weekly-streams-visual" class="balance-visual" hidden>
+            <div id="weekly-streams-layout" class="diagram-scroll"></div>
+            <div id="weekly-balance-equations" class="equation-panel"></div>
+            <p class="muted balance-key"><span>Materia</span><span>Calor, trabajo o pérdida de energía</span></p>
+          </div>
+          <div id="weekly-balance-detail" hidden>
+            <div class="diagram-scroll"><svg id="weekly-balance-graphic" viewBox="0 0 760 284" role="img" aria-label="Diagrama de corrientes con equipos y flechas"></svg></div>
+            <div class="scroll-table"><table class="case-table"><thead><tr><th scope="col">Corriente</th><th scope="col">Descripción</th><th scope="col">Resultado</th></tr></thead><tbody id="weekly-port-table"></tbody></table></div>
+          </div>
+        </div>
     <div class="panel" id="weekly-cycle" hidden>
       <h3>Diagrama de Mollier del R134a · presión–entalpía</h3>
       <p class="muted">Los cuatro estados se actualizan al editar el ejercicio. Los límites turquesa separan el líquido y el vapor saturados. Dentro de la campana, las curvas punteadas indican la calidad x, la fracción másica de vapor.</p>

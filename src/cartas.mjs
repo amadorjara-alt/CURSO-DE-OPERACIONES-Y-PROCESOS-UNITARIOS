@@ -1,6 +1,6 @@
-import { byId as $, format } from './dom.mjs?v=20261206-3';
+import { byId as $, format } from './dom.mjs?v=20261206-4';
 import { friction, humidity, saturationPressure, humidityRatio, vaporPressure,
-  wetBulbHumidity, moistAirState, seaLevelPressure } from './calculos.mjs?v=20261206-3';
+  wetBulbHumidity, moistAirState, seaLevelPressure } from './calculos.mjs?v=20261206-4';
 
 const canvas = $('weekly-graph');
 const ctx = canvas.getContext('2d');

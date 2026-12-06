@@ -1,7 +1,7 @@
-import { byId as $, format } from './src/dom.mjs?v=20261206-3';
-import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-3';
-import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-3';
-import { setChartCase } from './src/cartas.mjs?v=20261206-3';
+import { byId as $, format } from './src/dom.mjs?v=20261206-4';
+import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-4';
+import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-4';
+import { setChartCase } from './src/cartas.mjs?v=20261206-4';
 
 const tabs = $('weekly-tabs');
 const panel = $('weekly-work');
@@ -75,6 +75,7 @@ function balanceOverview(values,solution) {
   const port=makePort;
   const energy=(name,value)=>port(name,value,'energy');
   const symbol=(arr)=>arr.map(name=>port(name,''));
+  if(activity.type==='evaporator'&&current===12)return {inlets:[port('Alimento',fmt(a,'kg/h')),energy('Carga latente',metric('Carga latente'))],outlets:[port('Vapor',metric('Vapor de agua')),port('Concentrado',metric('Concentrado'))],eq:'F = L + V   F x_F = L x_L'};
   if(activity.type==='humidifier')return {inlets:symbol(['Aire seco','Vapor de agua']),outlets:[port('Aire húmedo',metric('Razón de humedad'))],eq:'ṁaire húmedo = ṁaire seco + ṁvapor'};
   if(activity.type==='dryer')return {inlets:[port('Aire seco',fmt(a,'kg/s')),port('Producto húmedo','')],outlets:[port('Aire húmedo',fmt(c,'g/kg aire seco')),port('Producto seco',''),energy('Carga latente',metric('Carga latente aproximada'))],eq:'ṁagua = ṁaire seco(ωs − ωe)   ṁsólidos,e = ṁsólidos,s'};
   if(activity.type==='heater'&&current===2)return {inlets:[port('Aire húmedo A',fmt(a,'kg/s de aire seco')),energy('Calor al aire',metric('Potencia térmica'))],outlets:[port('Aire húmedo B',metric('Entalpía de salida'))],eq:'ṁas,A = ṁas,B   ωA = ωB'};
@@ -101,28 +102,77 @@ function balanceOverview(values,solution) {
     default:return null;
   }
 }
+
+function drawOverview(data) {
+  const frame=$('weekly-streams-layout');
+  const ns='http://www.w3.org/2000/svg';
+  const svg=(tag,attrs={},text,parent)=>{
+    const node=document.createElementNS(ns,tag);
+    Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));
+    if(text)node.textContent=text;
+    if(parent)parent.append(node);
+    return node;
+  };
+  const wrap=(value,limit)=>{
+    const lines=[];
+    for(const word of (value||'').split(/\s+/)){
+      const prev=lines.at(-1);
+      if(prev&&prev.length+word.length+1<=limit)lines[lines.length-1]=prev+' '+word;
+      else if(word)lines.push(word);
+    }
+    return lines;
+  };
+  const plotHeight=Math.max(262,110+Math.max(data.inlets.length,data.outlets.length)*91);
+  const plot=svg('svg',{viewBox:'0 0 860 '+plotHeight,role:'img','aria-label':'Frontera de '+activity.name+' con todas sus corrientes'});
+  svg('title',{},'Entradas y salidas de '+activity.name,plot);
+  const defs=svg('defs',{},null,plot);
+  const palette={material:'#55c6e0',energy:'#ffb87b',heat:'#ffb87b'};
+  for(const [id,color] of Object.entries(palette)){
+    const m=svg('marker',{id:'overview-'+id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:9,markerHeight:9,orient:'auto'},null,defs);
+    svg('path',{d:'M0 0L10 5L0 10Z',fill:color},null,m);
+  }
+  const text=(value,x,y,className='',anchor='middle')=>svg('text',{x,y,'text-anchor':anchor,class:className},value,plot);
+  const arrow=(d,kind)=>{
+    const kindSafe=palette[kind]?kind:'material';
+    svg('path',{d,fill:'none',stroke:palette[kindSafe],'stroke-width':2.7,'marker-end':'url(#overview-'+kindSafe+')',
+      'stroke-dasharray':kindSafe==='material'?'none':'6 4'},null,plot);
+  };
+  svg('rect',{x:286,y:37,width:288,height:plotHeight-55,rx:17,fill:'#0f2535',stroke:'#517589','stroke-width':1.4,'stroke-dasharray':'7 6'},null,plot);
+  text('ENTRADAS',112,29,'diagram-caption');
+  text('VOLUMEN DE CONTROL',430,61,'diagram-caption');
+  text('SALIDAS',747,29,'diagram-caption');
+  const top=76,bottom=plotHeight-30, span=bottom-top, center=top+span/2;
+  svg('rect',{x:316,y:top+5,width:228,height:span-10,rx:12,fill:'#153647',stroke:'#61bacb','stroke-width':1.6},null,plot);
+  const equipment=wrap(activity.name,24);
+  equipment.forEach((row,i)=>text(row,430,center-(equipment.length-1)*11+i*23,'diagram-equipment'));
+  if(data.loop)text('↻ Circuito cerrado del refrigerante',430,center+45,'diagram-caption');
+  function ports(items,exit){
+    items.forEach(({title,detail,tone},i)=>{
+      const y=top+span*(i+1)/(items.length+1);
+      const start=exit?544:218,end=exit?642:316, boxX=exit?642:13;
+      arrow('M'+start+' '+y+'H'+end,tone);
+      const titles=wrap(title,24),values=wrap(detail,29), lines=titles.length+values.length;
+      const height=Math.max(54,lines*16+19);
+      svg('rect',{x:boxX,y:y-height/2,width:205,height,rx:8,fill:tone==='energy'?'#382a23':'#112c3c',stroke:palette[tone]??palette.material,'stroke-opacity':'.8'},null,plot);
+      const y0=y-((lines-1)*16)/2+4;
+      titles.forEach((row,j)=>text(row,boxX+102.5,y0+j*16,'diagram-stream'));
+      values.forEach((row,j)=>text(row,boxX+102.5,y0+(j+titles.length)*16,'diagram-value'));
+    });
+  }
+  ports(data.inlets,false);
+  ports(data.outlets,true);
+  frame.replaceChildren(plot);
+}
+
 function renderOverview(values=[],solution=null){
   const box=$('weekly-streams-visual');
-  const data=solution?.balance?null:balanceOverview(values,solution);
+  const data=solution?.balance?null:(solution?.overview??balanceOverview(values,solution));
   box.hidden=!data;
   $('weekly-route').classList.toggle('visually-replaced',!!data);
   if(!data)return;
-  const column=(ports,label,exit)=>{
-    const group=item('div');group.className='balance-ports';group.append(item('small',label));
-    ports.forEach(({title,detail,tone})=>{
-      const bar=item('div');bar.className='flow-port '+tone;
-      bar.append(item('strong', (exit?'→ ':'')+title+(exit?'':' →')),item('span',detail));
-      group.append(bar);
-    });
-    return group;
-  };
-  const center=item('div');center.className='process-boundary';
-  center.append(item('small','Frontera del sistema'),item('strong',activity.name));
-  if(data.loop)center.append(item('span','Evaporador → compresor → condensador → válvula → evaporador'));
-  $('weekly-streams-layout').replaceChildren(column(data.inlets,'Entra',false),center,column(data.outlets,'Sale o recircula',true));
+  drawOverview(data);
   showEquation($('weekly-balance-equations'),data.eq);
 }
-
 const howTo = {
   quinoa: ['Inspecciona la limpieza, el acondicionamiento, el secado y la molienda en ese orden.', 'Sigue el caudal después de cada operación y calcula el rendimiento global.'],
   exchanger: ['Selecciona el intercambiador e identifica las dos corrientes que intercambian calor.', 'Aplica el balance de energía indicado y compara la demanda o carga resultante.'],
@@ -728,7 +778,7 @@ $('count').textContent = available.length;
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261206-3').then(module => {
+import('./src/maquetas.mjs?v=20261206-4').then(module => {
   plant = module;
   plant.updatePlant(activity);
   calculate();
