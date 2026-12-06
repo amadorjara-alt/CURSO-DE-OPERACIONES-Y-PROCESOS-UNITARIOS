@@ -162,3 +162,8 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 #theory-quiz{margin:8px 0 10px}
 #theory-quiz summary{cursor:pointer;display:list-item;color:#9ce3e5;font-weight:650}
 #theory-quiz p{margin:9px 0 0;color:#cee5ed}
+
+#weekly-work>.work{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+#weekly-work>.work>*{min-width:0}
+#weekly-work .result{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1000px){#weekly-work>.work{grid-template-columns:minmax(0,1fr)}}
