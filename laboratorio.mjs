@@ -1,7 +1,7 @@
-import { byId as $, format } from './src/dom.mjs';
-import { scenarios as lessons } from './src/simuladores.mjs';
-import { r134aSaturation, classifyR134a } from './src/calculos.mjs';
-import { setChartCase } from './src/cartas.mjs';
+import { byId as $, format } from './src/dom.mjs?v=20261206-2';
+import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-2';
+import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-2';
+import { setChartCase } from './src/cartas.mjs?v=20261206-2';
 
 const tabs = $('weekly-tabs');
 const panel = $('weekly-work');
