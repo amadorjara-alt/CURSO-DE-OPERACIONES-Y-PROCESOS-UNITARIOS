@@ -1,0 +1,12 @@
+#semanas select{background:#091521;color:#eaf3fa;border:1px solid #486177;border-radius:7px;padding:9px;max-width:100%}
+#weekly-view{min-height:320px}
+#weekly-view canvas{display:block;max-width:100%;touch-action:none}
+#weekly-graph{display:block;width:100%;height:auto}
+#semanas .work{margin-top:16px}
+#weekly-work[hidden]{display:none}
+
+#semanas .learning-path{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;list-style:none;padding:0;margin:18px 0 24px}
+#semanas .learning-path li{padding:14px 16px;background:#101f30;border:1px solid #34526a;border-radius:10px;color:#b7cbdf}
+#semanas .learning-path strong{display:block;color:#7decdc;margin-bottom:4px}
+#weekly-result{border-left:4px solid #43d9c7;padding:10px 14px;background:#0a2630;border-radius:5px;color:#9af5e8;font-weight:700}
+#weekly-steps li{margin-bottom:9px}
