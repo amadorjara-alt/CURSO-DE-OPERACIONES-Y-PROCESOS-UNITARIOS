@@ -104,3 +104,11 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 .chart-properties div{background:#091521;padding:9px 12px;border:1px solid #34526a;border-radius:8px}
 .chart-properties dt{font-size:13px;color:#b4cedf}
 .chart-properties dd{margin:2px 0;color:#83e6dd;font-weight:700}
+
+.model-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.model-actions button{padding:7px 9px}
+.baseline-choice{display:flex;align-items:center;gap:8px;margin-top:14px;padding:8px 0;color:#bbdedf}
+.baseline-choice input{width:auto;margin:0;accent-color:#43d9c7}
+#weekly-result .result > div{text-align:right}
+.baseline-value{display:block;color:#9eb8ca;font-size:12px}
+@media(max-width:500px){.model-actions{justify-content:flex-start}#weekly-work .sectionhead{flex-wrap:wrap}}

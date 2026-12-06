@@ -11,6 +11,7 @@ const buttons = new Map();
 const caseChoices = new Map();
 const saved = new Map();
 let current = 9, mode = 0, activity, inputs = [], plant;
+let baseMetrics = new Map();
 const item = (tag, text) => {
   const element = document.createElement(tag);
   if (text) element.textContent = text;
@@ -409,7 +410,18 @@ function calculate() {
   result.replaceChildren(...solution.metrics.map(({label,value,unit}) => {
     const metric = item('div');
     metric.className = 'result';
-    metric.append(item('span', label), item('b', format.format(value)+(unit==='—'?'':' '+unit)));
+    const readout = item('div');
+    const suffix = unit === '—' ? '' : ' ' + unit;
+    readout.append(item('b', format.format(value)+suffix));
+    if ($('weekly-compare').checked && baseMetrics.has(label)) {
+      const base = baseMetrics.get(label);
+      const delta = value - base;
+      const difference = (delta > 0 ? '+' : '') + format.format(delta);
+      const caption = item('small', 'Inicial: '+format.format(base)+suffix+' · Cambio: '+difference+suffix);
+      caption.className = 'baseline-value';
+      readout.append(caption);
+    }
+    metric.append(item('span', label), readout);
     return metric;
   }));
   $('weekly-steps').replaceChildren(...solution.steps.map(step => item('li', step)));
@@ -446,10 +458,25 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   const cases = lesson.cases;
   mode = cases ? (caseChoices.get(index) ?? 0) : 0;
   if (cases) {
-    $('s10-select').replaceChildren(...cases.map(({name}, i) => new Option(name, i)));
+    const nodes = [], groups = new Map();
+    cases.forEach(({name, family}, i) => {
+      if (!family) {
+        nodes.push(new Option(name, i));
+        return;
+      }
+      if (!groups.has(family)) {
+        const group = item('optgroup');
+        group.label = family;
+        groups.set(family, group);
+        nodes.push(group);
+      }
+      groups.get(family).append(new Option(name, i));
+    });
+    $('s10-select').replaceChildren(...nodes);
     $('s10-select').value = mode;
   }
   activity = cases ? cases[mode] : lesson;
+  baseMetrics = new Map(activity.solve(activity.inputs.map(spec => spec.value)).metrics.map(metric => [metric.label,metric.value]));
   $('intro-guide').hidden = index !== 0;
   $('weekly-balance-panel').hidden = index === 0;
   if (index === 0) guideIndex = 0;
@@ -463,7 +490,7 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('weekly-title').textContent = lesson.topic;
   $('weekly-name').textContent = activity.name;
   $('weekly-brief').textContent = activity.brief;
-  const [walkthrough, goal] = howTo[activity.type] ?? ['Inspecciona el equipo principal y sus corrientes.','Calcula los resultados del balance con los datos indicados.'];
+  const [walkthrough, goal] = activity.instructions ?? howTo[activity.type] ?? ['Inspecciona el equipo principal y sus corrientes.','Calcula los resultados del balance con los datos indicados.'];
   $('weekly-problem').textContent = activity.brief + ' ' + goal + ' Usa como punto de partida los valores de la tabla.';
   $('weekly-controls').textContent = 'Pulsa Iniciar flujo, gira la maqueta y selecciona una unidad para inspeccionarla. ' + walkthrough;
   $('weekly-experiment').textContent = 'Cambia una entrada a la vez, sigue el diagrama y compara con el caso inicial usando Restablecer.';
@@ -527,6 +554,7 @@ $('weekly-reset').addEventListener('click', () => {
   activate(current);
 });
 $('weekly-fields').addEventListener('submit', event => event.preventDefault());
+$('weekly-compare').addEventListener('change', calculate);
 
 function fromHash() {
   const match = location.hash.match(/^#semana-(\d+)$/);
@@ -547,5 +575,6 @@ import('./src/maquetas.mjs').then(module => {
 }).catch(() => {
   $('weekly-view').textContent = 'La vista 3D requiere WebGL y acceso a Three.js. Puedes practicar con el esquema y los cálculos.';
   $('weekly-run').disabled = true;
+  $('weekly-camera').disabled = true;
   $('weekly-equipment').disabled = true;
 });

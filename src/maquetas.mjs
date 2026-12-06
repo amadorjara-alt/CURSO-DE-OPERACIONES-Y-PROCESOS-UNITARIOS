@@ -5,6 +5,7 @@ import { byId as $ } from './dom.mjs';
 const frame = $('weekly-view');
 const selector = $('weekly-equipment');
 const button = $('weekly-run');
+const resetCamera = $('weekly-camera');
 const metal = 0x889caf, dark = 0x24384d, accent = 0x43d9c7, hot = 0xf3a35c, cold = 0x68aaff;
 const parts = [];
 let renderer, scene, camera, controls, model, flow = [], route = [], auxiliary = [], running = false, phase = 0, last = 0, motion = 1;
@@ -74,6 +75,28 @@ function platePack(group, color) {
   }
 }
 
+
+function axialRotor(group, x, radius, color, blades, twist = 0) {
+  const rim = object(group, new T.TorusGeometry(radius, .055, 10, 36), metal, x, 1.05, 0);
+  rim.rotation.y = Math.PI / 2;
+  for (let i=0;i<blades;i++) {
+    const angle=i*Math.PI*2/blades;
+    const blade=box(group,[.16, radius*.69,.105],color,x,1.05+Math.cos(angle)*radius*.56,Math.sin(angle)*radius*.56);
+    blade.rotation.x=angle;
+    blade.rotation.y=twist;
+  }
+}
+
+function gear(group,x,y,color) {
+  cylinder(group,.30,.48,color,[x,y,.15],'z');
+  cylinder(group,.10,.63,dark,[x,y,.15],'z');
+  for(let i=0;i<11;i++){
+    const angle=i*Math.PI*2/11;
+    const tooth=box(group,[.14,.13,.46],color,x+.32*Math.cos(angle),y+.32*Math.sin(angle),.15);
+    tooth.rotation.z=angle;
+  }
+}
+
 function machine(group, kind) {
   switch (kind) {
     case 'tank':
@@ -130,6 +153,54 @@ function machine(group, kind) {
       cylinder(group, .3, .95, dark, [0, .87, -.52], 'z');
       line(group, [[.43, 1.1, .2], [.73, 1.45, .2], [1.13, 1.45, .2]], metal, .14);
       box(group, [1.5, .22, 1.48], dark, 0, .11, 0);
+      break;
+    case 'pump-pd':
+      box(group,[1.7,1.18,.72],dark,0,1.02,-.29);
+      box(group,[1.8,.22,1.05],metal,0,.11,0);
+      gear(group,-.34,1.07,accent);
+      gear(group,.34,1.07,cold);
+      line(group,[[-1.14,1.08,0],[-.69,1.08,0]],metal,.16);
+      line(group,[[.69,1.08,0],[1.14,1.08,0]],metal,.16);
+      break;
+    case 'fan-axial':
+      cylinder(group,.16,1.7,dark,[0,1.05,0],'x');
+      axialRotor(group,0,.75,accent,7,.35);
+      for(const x of [-.68,.68])axialRotor(group,x,.75,metal,0);
+      box(group,[1.75,.24,.7],dark,0,.13,0);
+      break;
+    case 'fan-mixed':
+      cylinder(group,.18,1.7,dark,[0,1.05,0],'x');
+      axialRotor(group,-.53,.72,metal,0);
+      axialRotor(group,-.04,.61,accent,8,.6);
+      axialRotor(group,.48,.47,cold,5,-.34);
+      axialRotor(group,.72,.46,metal,0);
+      box(group,[1.74,.25,.7],dark,0,.13,0);
+      break;
+    case 'compressor-piston':
+      box(group,[1.65,.57,1.03],dark,0,.29,0);
+      cylinder(group,.51,.22,metal,[0,1.9,0]);
+      cylinder(group,.43,.21,accent,[0,1.23,.08]);
+      cylinder(group,.10,.75,metal,[0,.87,.08]);
+      for(const x of [-.45,.45])box(group,[.1,1.28,.7],dark,x,1.24,-.20);
+      line(group,[[-1.02,1.89,0],[-.52,1.89,0]],cold,.095);
+      line(group,[[.52,1.89,0],[.95,1.89,0],[.95,2.26,0]],hot,.095);
+      break;
+    case 'compressor-centrifugal':
+      cylinder(group,.72,.44,metal,[0,1.03,0],'z');
+      cylinder(group,.64,.13,dark,[0,1.03,.28],'z');
+      cylinder(group,.20,.29,accent,[0,1.03,.42],'z');
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI*2/10;
+        const blade=box(group,[.10,.36,.11],accent,.40*Math.cos(a),1.03+.40*Math.sin(a),.40);
+        blade.rotation.z=a-Math.PI/3;
+      }
+      line(group,[[.58,1.40,0],[1.08,1.62,0],[1.08,2.02,0]],hot,.145);
+      box(group,[1.58,.24,1.02],dark,0,.12,0);
+      break;
+    case 'compressor-axial':
+      cylinder(group,.18,2.15,metal,[0,1.05,0],'x');
+      for(let i=0;i<5;i++)axialRotor(group,-.86+i*.43,.76-i*.067,i%2?metal:accent,i%2?9:7,i%2?-.3:.25);
+      box(group,[2.2,.23,.95],dark,0,.12,0);
       break;
     case 'fan':
       cylinder(group, .71, .37, dark, [0, 1, 0], 'z');
@@ -271,6 +342,16 @@ function rebuild(activity) {
       auxiliary.push(vapor);
       line(model,vapor,hot);
     }
+  } else if (activity.type === 'compressor-multi') {
+    const stage1=device('Etapa 1','Eleva inicialmente la presión del aire.',-2.5),
+      exchanger=device('Interenfriador','Reduce la temperatura del aire antes de la etapa siguiente.'),
+      stage2=device('Etapa 2','Eleva el aire hasta la descarga. La maqueta ilustra dos etapas.',2.5);
+    machine(stage1,'compressor-piston');
+    machine(exchanger,'exchanger');
+    machine(stage2,'compressor-piston');
+    route=[[-4,.91,0],[-2.5,.91,0],[0,.91,0],[2.5,.91,0],[4,.91,0]];
+    line(model,route.slice(0,3),hot);
+    line(model,route.slice(2),cold);
   } else if (activity.type === 'quinoa') {
     const stages = [
       ['Limpieza y selección', 'Operación mecánica. Retira impurezas y clasifica el grano.', 'grader'],
@@ -336,6 +417,7 @@ try {
   controls.minDistance = 3;
   controls.maxDistance = 18;
   controls.update();
+  controls.saveState();
   const resize = () => {
     const w = frame.clientWidth;
     if (w <= 0) return;
@@ -363,7 +445,9 @@ try {
   });
 } catch {
   frame.textContent = 'Vista 3D no disponible. El esquema y los cálculos siguen activos.';
+  resetCamera.disabled = true;
 }
+resetCamera.addEventListener('click', () => controls?.reset());
 selector.addEventListener('change', () => inspect(selector.selectedIndex));
 button.addEventListener('click', () => setRunning(!running));
 

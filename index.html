@@ -38,7 +38,7 @@
     <div class="work">
       <div>
         <div class="panel">
-          <div class="sectionhead"><h3 id="weekly-name"></h3><button id="weekly-run" aria-pressed="false">Iniciar flujo</button></div>
+          <div class="sectionhead"><h3 id="weekly-name"></h3><div class="model-actions"><button id="weekly-run" aria-pressed="false">Iniciar flujo</button><button id="weekly-camera" type="button">Restablecer cámara</button></div></div>
           <p class="muted">Arrastra para girar y usa la rueda o pellizca para acercarte.</p>
           <p id="weekly-controls" class="simulation-help"></p>
           <div id="weekly-view"><p>Cargando la maqueta 3D…</p></div>
@@ -60,6 +60,7 @@
           <thead><tr><th scope="col">Variable</th><th scope="col">Unidad</th><th scope="col">Valor</th></tr></thead>
           <tbody id="weekly-input-rows"></tbody>
         </table></div></form>
+        <label class="baseline-choice"><input type="checkbox" id="weekly-compare"> Comparar con los datos iniciales</label>
         <div id="weekly-result" role="status" aria-live="polite"></div>
         <h3>Fórmula</h3><p id="weekly-formula" class="formula"></p>
         <h3>Cómo se resuelve</h3><ol id="weekly-steps"></ol>

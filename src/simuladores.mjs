@@ -65,6 +65,114 @@ export const pumpCases = [
   }
 ];
 
+
+const volumetricPump = {
+  name: 'Bomba volumétrica de engranajes', type: 'pump-pd', family: 'Bombas',
+  source: 'S10 · diapositiva 23. Caso de práctica con datos editables.',
+  brief: 'Un aceite se impulsa con una bomba volumétrica entre dos niveles de presión.',
+  instructions: ['Observa la entrada, el par de engranajes y la descarga. El fluido avanza por el perímetro de la carcasa.',
+    'Convierte el caudal y la presión. Calcula la potencia hidráulica y la potencia en el eje.'],
+  inputs: [positive('Caudal', 'm³/h', 12), positive('Aumento de presión', 'bar', 18), field('Rendimiento global', '%', 74, 1, 100)],
+  formula: 'Pₕ = Q Δp     Pₑⱼₑ = Pₕ/η',
+  check: 'Aumenta la presión a caudal fijo y compara ambas potencias.',
+  solve([q, dp, efficiency]) {
+    const flow = q / 3600, pressure = dp * 100000, hydraulic = flow * pressure / 1000, shaft = hydraulic/(efficiency/100);
+    return answer([metric('Caudal volumétrico',flow,'m³/s'), metric('Potencia hidráulica',hydraulic,'kW'), metric('Potencia en el eje',shaft,'kW')],
+      ['Convierte el caudal: '+f(q)+' ÷ 3600 = '+f(flow)+' m³/s. Convierte Δp = '+f(dp)+' bar a '+f(pressure)+' Pa.',
+       'Multiplica Q · Δp y divide por 1000: Pₕ = '+f(hydraulic)+' kW.',
+       'Divide entre η = '+f(efficiency/100)+' para obtener '+f(shaft)+' kW en el eje.'],
+      ['Aceite · '+f(q)+' m³/h','Potencia en el eje · '+f(shaft)+' kW','Aumento de presión · '+f(dp)+' bar']);
+  }
+};
+
+function fanVariant(name, type, initial, geometry) {
+  const parent = pumpCases[1];
+  return {
+    ...parent, name, type, family:'Ventiladores', source:'S10 · diapositivas 12–14. Caso de práctica con datos editables.',
+    brief:'Dimensiona la potencia del '+name.toLowerCase()+' a partir del caudal y el aumento de presión estática.',
+    instructions:[geometry,'Calcula la presión dinámica y súmala a la estática. Aplica el rendimiento y el factor de servicio.'],
+    check:'Duplica la velocidad del aire con presión estática fija y observa cómo cambia la presión total.',
+    inputs: parent.inputs.map((spec,i)=>({...spec,value:initial[i]})),
+    solve(values) {
+      const result = parent.solve(values);
+      result.steps = result.steps.map(s => s.replace('Para el caso base, la diapositiva selecciona un motor comercial de 1,5 kW.', ''));
+      return result;
+    }
+  };
+}
+
+function compressorVariant(name, type, initial, geometry) {
+  return {
+    name, type, family:'Compresores', source:'S10 · diapositivas 17–20. Caso de práctica con datos editables.',
+    brief:'Compara la temperatura de descarga ideal y estimada y calcula la potencia de compresión de aire.',
+    instructions:[geometry,'Usa presiones absolutas. Calcula la temperatura isentrópica, corrige por rendimiento y aplica el balance de entalpía.'],
+    inputs: [
+      positive('Caudal normal de aire','Nm³/h',initial[0]),
+      field('Relación absoluta P₂/P₁','—',initial[1],1,30),
+      positive('Temperatura de succión','K',293),
+      field('Rendimiento isentrópico','%',initial[2],1,100)
+    ],
+    formula:'T₂s = T₁ · (P₂/P₁)^((γ−1)/γ)     T₂ = T₁ + (T₂s−T₁)/ηs     Pₑⱼₑ ≈ ṁcp(T₂−T₁)',
+    check:'Sube la relación de compresión a caudal fijo y compara la potencia y la temperatura de descarga.',
+    solve([qn, ratio, t, efficiency]) {
+      const gamma=1.4, cp=1.005, mass=qn*1.2/3600, ideal=t*ratio**((gamma-1)/gamma);
+      const actual=t+(ideal-t)/(efficiency/100), power=mass*cp*(actual-t);
+      return answer([metric('Flujo másico',mass,'kg/s'),metric('Descarga isentrópica',ideal,'K'),
+        metric('Descarga estimada',actual-273.15,'°C'),metric('Potencia de compresión estimada',power,'kW')],
+        ['Usa aire ideal con γ = 1,4, cp = 1,005 kJ/(kg·K) y densidad de referencia 1,2 kg/m³. Convierte Q normal a ṁ = '+f(mass)+' kg/s.',
+         'Sustituye T₁ y P₂/P₁ = '+f(ratio)+' para hallar T₂s = '+f(ideal)+' K.',
+         'Divide el salto isentrópico de temperatura por ηs = '+f(efficiency/100)+' para estimar el salto real.',
+         'Multiplica por ṁcp. El modelo toma el compresor como adiabático y omite pérdidas mecánicas adicionales.'],
+        ['Aire · '+f(mass)+' kg/s','Potencia · '+f(power)+' kW','Descarga · '+f(actual-273.15)+' °C']);
+    }
+  };
+}
+
+const multistage = {
+  name:'Compresión multietapa con enfriador', type:'compressor-multi', family:'Compresores',
+  source:'S10 · diapositiva 21. Caso de práctica con datos editables.',
+  brief:'Compara la compresión en una etapa con una compresión escalonada que enfría el aire entre etapas.',
+  instructions:['Selecciona la primera etapa, el enfriador y la segunda etapa de la maqueta. La vista muestra dos equipos como ejemplo.',
+    'Reparte la relación de presiones entre las etapas y calcula la potencia total con enfriamiento ideal.'],
+  inputs:[positive('Caudal normal de aire','Nm³/h',100),field('Relación total Pfinal/Pinicial','—',7,1,30),
+    positive('Temperatura de entrada','K',293),field('Rendimiento por etapa','%',80,1,100),
+    field('Número de etapas','—',2,1,6,1)],
+  formula:'retapa = rtotal^(1/N)     ΔTetapa = T₁(retapa^((γ−1)/γ)−1)/ηs     Ptotal ≈ NṁcpΔTetapa',
+  check:'Pon una etapa y luego dos. Con una etapa, la potencia comparada coincide. Con dos y enfriamiento ideal, la potencia baja.',
+  solve([q, ratio, temperature, efficiency, stages]) {
+    if(!Number.isInteger(stages))throw Error('El número de etapas debe ser un entero entre 1 y 6.');
+    const gamma=1.4, cp=1.005, mass=q*1.2/3600, stageRatio=ratio**(1/stages), exponent=(gamma-1)/gamma;
+    const eta=efficiency/100, rise=temperature*(stageRatio**exponent-1)/eta;
+    const single=mass*cp*temperature*(ratio**exponent-1)/eta, total=stages*mass*cp*rise;
+    const cooling=(stages-1)*mass*cp*rise;
+    return answer([metric('Relación por etapa',stageRatio,'—'),metric('Potencia en una etapa',single,'kW'),
+      metric('Potencia total escalonada',total,'kW'),metric('Calor en interenfriadores',cooling,'kW'),
+      metric('Temperatura de salida de etapa',temperature+rise-273.15,'°C')],
+      ['Distribuye la compresión en '+stages+' etapas iguales. Cada una tiene relación '+f(stageRatio)+'.',
+       'Supón que cada enfriador devuelve el aire a '+f(temperature)+' K. Calcula ΔTetapa = '+f(rise)+' K.',
+       'Multiplica ṁcpΔTetapa por '+stages+' para obtener '+f(total)+' kW. Los N−1 enfriadores extraen '+f(cooling)+' kW.',
+       'Evalúa también una sola etapa usando la relación total '+f(ratio)+' como comparación.'],
+      ['Aire · '+f(mass)+' kg/s','Enfriamiento entre etapas · '+f(cooling)+' kW','Potencia total · '+f(total)+' kW']);
+  }
+};
+
+export const week10Equipment = [
+  {...pumpCases[0],family:'Bombas'}, volumetricPump,
+  {...pumpCases[1],family:'Ventiladores'},
+  fanVariant('Ventilador axial','fan-axial',[14000,400,6,72,1.15],
+    'Mira por el eje del conducto y sigue el aire a través del rodete. La descarga mantiene la dirección del eje.'),
+  fanVariant('Ventilador helicocentrífugo','fan-mixed',[11500,650,7,70,1.15],
+    'Inspecciona la entrada axial y el conjunto de álabes inclinados que guía el flujo hacia la salida.'),
+  {...pumpCases[2],family:'Compresores'},
+  compressorVariant('Compresor alternativo de pistón','compressor-piston',[80,3,78],
+    'Selecciona el cilindro, identifica el pistón y sigue las líneas de aspiración y descarga.'),
+  compressorVariant('Compresor centrífugo','compressor-centrifugal',[1500,2.1,81],
+    'Sigue el aire desde la entrada axial al rodete y encuentra el difusor y la descarga radial.'),
+  compressorVariant('Compresor axial','compressor-axial',[8500,1.3,85],
+    'Inspecciona las filas de álabes a lo largo del eje. Las etapas guían y comprimen el flujo.'),
+  multistage
+];
+
 export const lessons = [
   {
     topic: 'Introducción al curso · operaciones unitarias y procesos industriales',
@@ -240,7 +348,7 @@ export const lessons = [
       return { ...answer(values, steps, ['Líquido · ' + f(v) + ' m/s', 'Tramo recto · ' + f(length) + ' m', 'Pérdida · ' + f(dp) + ' kPa']), chartPoint: [re, ratio] };
     }
   },
-  { topic: 'Potencia de impulsión y compresión', cases: pumpCases },
+  { topic: 'Potencia de impulsión y compresión', cases: week10Equipment },
   {
     topic: 'Transferencia de calor', name: 'Intercambiador en contracorriente', type: 'exchanger',
     brief: 'Compara las diferencias de temperatura en ambos extremos y calcula la carga estimada.',
