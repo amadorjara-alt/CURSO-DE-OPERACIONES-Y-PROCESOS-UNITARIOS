@@ -82,9 +82,17 @@ export const lessons = [
           const stages = ['Limpieza', 'Acondicionamiento', 'Secado', 'Molienda'];
           let out = feed;
           const flows = losses.map(loss => (out *= 1 - loss / 100));
-          return answer([metric('Producto final', out, 'kg/h'), metric('Merma total', feed - out, 'kg/h'), metric('Rendimiento global', out / feed * 100, '%')],
+          const result = answer([metric('Producto final', out, 'kg/h'), metric('Merma total', feed - out, 'kg/h'), metric('Rendimiento global', out / feed * 100, '%')],
             stages.map((name, i) => name + ': ' + f(i ? flows[i - 1] : feed) + ' · (1 − ' + f(losses[i] / 100) + ') = ' + f(flows[i]) + ' kg/h.'),
             flows.map(flow => 'Salida · ' + f(flow) + ' kg/h'));
+          result.system = {
+            unit: 'kg/h', input: feed, output: out, diverted: feed - out,
+            stages: flows.map((quantity, i) => {
+              const inlet = i === 0 ? feed : flows[i - 1];
+              return { inlet, outlet: quantity, exit: inlet - quantity, fraction: losses[i] };
+            })
+          };
+          return result;
         }
       },
       {
@@ -96,11 +104,13 @@ export const lessons = [
         check: 'Compara los balances del sistema para reducciones de 0 %, 35 % y 50 %.',
         solve([base, reduction]) {
           const saved = base * reduction / 100;
-          return answer([metric('Ahorro de servicios', saved, 'kW'), metric('Demanda tras integración', base - saved, 'kW')],
+          const result = answer([metric('Ahorro de servicios', saved, 'kW'), metric('Demanda tras integración', base - saved, 'kW')],
             ['Convierte el porcentaje en fracción: ' + f(reduction / 100) + '.',
              'Multiplica los ' + f(base) + ' kW de demanda base por la fracción de ahorro.',
              'Resta ' + f(saved) + ' kW de la demanda base para comparar ambos diseños.'],
             ['Servicios base · ' + f(base) + ' kW', 'Ahorro · ' + f(saved) + ' kW', 'Demanda final · ' + f(base - saved) + ' kW']);
+          result.system = { unit: 'kW', input: base, output: base - saved, diverted: saved };
+          return result;
         }
       }
     ]

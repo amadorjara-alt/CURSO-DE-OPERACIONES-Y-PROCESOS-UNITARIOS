@@ -18,6 +18,222 @@ const item = (tag, text) => {
   return element;
 };
 
+
+const guideStages = [
+  ['Limpieza y selección', 'Operación mecánica', 'Separa impurezas y clasifica el grano.', 'Impurezas retiradas'],
+  ['Acondicionamiento', 'Transferencia de masa y operación mecánica', 'Prepara el grano mediante lavado y desaponificación.', 'Merma neta'],
+  ['Secado', 'Operación térmica', 'Transfiere calor para retirar agua del producto.', 'Agua evaporada'],
+  ['Molienda', 'Operación mecánica', 'Reduce el tamaño del producto.', 'Merma de molienda']
+];
+const asmeStages = [
+  ['O1 + I1','Recepción y preselección','Operación e inspección'],
+  ['O2','Lavado','Operación'], ['O3','Trozado','Operación'], ['O4','Escaldado','Operación'],
+  ['O5','Despulpado','Operación'], ['O6','Refinado','Operación'], ['O7','Enfriado','Operación'],
+  ['O8 + I2','Empacado','Operación e inspección'], ['O9','Congelado','Operación'],
+  ['A1','Almacenamiento final','Almacenamiento']
+];
+const guideFormat = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 4 });
+let guideIndex = 0;
+let guideResult = null;
+let guideSteps = [];
+let guideView = 'blocks';
+let guideFlow = { moisture: 11, recovery: 35 };
+
+const fGuide = value => guideFormat.format(value);
+const quantity = (value, unit) => Number.isFinite(value) ? fGuide(value) + ' ' + unit : '—';
+const isQuinoa = () => activity.type === 'quinoa';
+
+function buildGuideSteps(system) {
+  if (isQuinoa()) {
+    const stages = guideStages.map(([name, kind, detail], index) => {
+      const s = system?.stages[index];
+      return {
+        name, text: kind + '. ' + detail + ' Usa la salida del bloque anterior como entrada.',
+        formula: s ? quantity(s.inlet, 'kg/h') + ' × (1 − ' + fGuide(s.fraction) + '/100) = ' + quantity(s.outlet, 'kg/h') : '',
+        equipment: index
+      };
+    });
+    return [
+      {name:'Define el límite',text:'Encierra las cuatro operaciones. La quinua fresca cruza la frontera de entrada. El producto y las cuatro mermas salen de ella.'},
+      ...stages,
+      {name:'Comprueba el balance',text:'Suma las cuatro mermas y el producto para recuperar la alimentación. Divide producto entre alimentación para hallar el rendimiento global.',
+        formula: system ? quantity(system.output, 'kg/h') + ' + ' + quantity(system.diverted, 'kg/h') + ' = ' + quantity(system.input, 'kg/h') : ''}
+    ];
+  }
+  return [
+    {name:'Define el sistema',text:'Toma como sistema la red de intercambio térmico de la refinería. Compara la demanda de servicios para dos diseños.'},
+    {name:'Lee el escenario base',text:'Identifica en el diagrama la potencia externa necesaria antes de la integración térmica.',
+      formula:system ? 'Pbase = ' + quantity(system.input, 'kW') : ''},
+    {name:'Calcula el ahorro',text:'Multiplica la demanda de referencia por la fracción de reducción. La clase presenta un ejemplo con 35 %.',
+      formula:system ? 'Pahorro = ' + quantity(system.diverted, 'kW') : ''},
+    {name:'Compara las demandas',text:'Resta el ahorro al escenario base. La diferencia es el servicio externo que se evita.',
+      formula:system ? quantity(system.input,'kW') + ' − ' + quantity(system.diverted,'kW') + ' = ' + quantity(system.output,'kW') : ''}
+  ];
+}
+
+function guideCard(title, text, kind = 'operation') {
+  const card = item('div');
+  card.className = 'guide-node ' + kind;
+  card.append(item('strong', title));
+  if (text) card.append(item('span', text));
+  return card;
+}
+
+function diagramArrow(text = '↓') {
+  const arrow = item('div', text);
+  arrow.className = 'diagram-arrow';
+  return arrow;
+}
+
+function renderBlocks(target, system) {
+  const unit = system?.unit ?? (isQuinoa() ? 'kg/h' : 'kW');
+  target.append(guideCard(isQuinoa() ? 'Alimentación de quinua' : 'Demanda sin integración', quantity(system?.input, unit), 'terminal'), diagramArrow());
+  if (!isQuinoa()) {
+    target.append(guideCard('Red de intercambiadores', 'Comparación de servicios externos entre los dos diseños.'),
+      diagramArrow(), guideCard('Demanda tras integración', quantity(system?.output, unit), 'terminal'),
+      guideCard('Ahorro respecto a la base', quantity(system?.diverted, unit), 'merma'));
+    return;
+  }
+  const boundary = item('div');
+  boundary.className = 'diagram-boundary' + (guideIndex === 0 ? ' is-emphasized' : '');
+  boundary.append(item('h5','Límite del sistema · línea de proceso'));
+  guideStages.forEach(([name, kind, , exit], i) => {
+    const s = system?.stages[i];
+    const row = item('div');
+    row.className = 'diagram-stage' + (guideIndex === i + 1 ? ' current-stage' : '');
+    const block = guideCard(name, kind);
+    block.append(item('small','Hacia la etapa siguiente · ' + quantity(s?.outlet, unit)));
+    row.append(block, guideCard(exit, '→ ' + quantity(s?.exit, unit), 'merma'));
+    if (i > 0) boundary.append(diagramArrow());
+    boundary.append(row);
+  });
+  target.append(boundary,diagramArrow(),guideCard('Producto final',quantity(system?.output, unit),'terminal'));
+}
+
+function renderDecision(target) {
+  const quinoa = isQuinoa();
+  const trial = quinoa ? guideFlow.moisture : guideFlow.recovery;
+  const ok = quinoa ? trial <= 12 : trial >= 35;
+  const rule = quinoa ? '¿Humedad medida ≤ 12 %?' : '¿Ahorro previsto ≥ 35 %?';
+  target.append(guideCard('Inicio', quinoa ? 'Lote que sale del secador' : 'Propuesta de red de intercambio térmico', 'terminal'),
+    diagramArrow(), guideCard(quinoa ? 'Inspeccionar humedad' : 'Comparar demanda base e integrada', fGuide(trial) + ' %', 'inspection'),
+    diagramArrow(), guideCard(rule, 'Rombo · punto de decisión', 'decision'));
+  const branches = item('div');
+  branches.className = 'diagram-branches';
+  branches.append(
+    guideCard('Sí · continuar', quinoa ? 'El lote va a molienda.' : 'Evaluar la viabilidad del rediseño.', 'branch ' + (ok ? 'is-emphasized' : '')),
+    guideCard('No · revisar', quinoa ? 'Reajustar secado y volver a medir.' : 'Revisar la red y volver a estimar el ahorro.', 'branch ' + (!ok ? 'is-emphasized' : ''))
+  );
+  target.append(branches,diagramArrow(quinoa ? '↺ La rama de revisión vuelve a inspección.' : '↺ La rama de revisión vuelve a la comparación.'));
+}
+
+function renderAsme(target) {
+  const list = item('ol');
+  list.className = 'asme-list';
+  asmeStages.forEach(([code, title, kind]) => {
+    const row = item('li');
+    const badge = item('span', code === 'A1' ? '▽' : code.includes('+') ? '▣' : '○');
+    badge.className = 'asme-symbol';
+    badge.setAttribute('aria-hidden','true');
+    const description = item('div');
+    description.append(item('strong', title), item('span', code + ' · ' + kind));
+    row.append(badge, description);
+    list.append(row);
+  });
+  target.append(list, guideCard('Resumen de la lámina', '9 operaciones · 2 inspecciones · 1 almacenamiento', 'terminal'));
+}
+
+function renderGuideDiagram() {
+  const target = $('intro-diagram');
+  target.replaceChildren();
+  $('intro-condition').hidden = guideView !== 'flow';
+  const help = $('intro-diagram-help');
+  if (guideView === 'blocks') {
+    help.textContent = isQuinoa()
+      ? 'En los bloques ocurren las operaciones. Las flechas indican hacia dónde fluye el producto y qué mermas cruzan el límite. Sesión 01, pp. 30–33 y 40.'
+      : 'Lee la demanda base, el efecto de integrar la red y la demanda restante. La diferencia entre ambas demandas es el ahorro. Sesión 01, p. 43.';
+    renderBlocks(target,guideResult?.system);
+  }
+  if (guideView === 'flow') {
+    const quinoa = isQuinoa();
+    help.textContent = 'El rombo representa una condición. Mueve el control para ver la rama que se activa. Adaptación didáctica del flujograma de la Sesión 01, p. 38.';
+    $('intro-condition-label').textContent = quinoa ? 'Humedad medida (umbral de práctica: 12 %)' : 'Ahorro previsto (meta de comparación: 35 %)';
+    const range = $('intro-range');
+    range.min = quinoa ? 6 : 0;
+    range.max = quinoa ? 22 : 70;
+    range.step = 1;
+    range.value = quinoa ? guideFlow.moisture : guideFlow.recovery;
+    $('intro-condition-value').textContent = range.value + ' %';
+    renderDecision(target);
+  }
+  if (guideView === 'asme') {
+    help.textContent = 'Ejemplo de pulpa de maracuyá de la Sesión 01, pp. 35–37. Lee la secuencia vertical: círculo para operación, cuadrado con círculo para operación e inspección y triángulo para almacenamiento.';
+    renderAsme(target);
+  }
+}
+
+function showGuideStep(index, jumpToEquipment = false) {
+  guideIndex = Math.max(0, Math.min(index, guideSteps.length - 1));
+  const step = guideSteps[guideIndex];
+  $('intro-progress').textContent = 'Paso ' + (guideIndex + 1) + ' de ' + guideSteps.length;
+  $('intro-step-title').textContent = step.name;
+  $('intro-step-help').textContent = step.text;
+  $('intro-step-math').textContent = step.formula || '';
+  $('intro-step-math').hidden = !step.formula;
+  $('intro-prev').disabled = guideIndex === 0;
+  $('intro-next').disabled = guideIndex === guideSteps.length - 1;
+  $('intro-steps').querySelectorAll('button').forEach((button, i) => {
+    if (i === guideIndex) button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+  });
+  if (jumpToEquipment && Number.isInteger(step.equipment)) {
+    const selector = $('weekly-equipment');
+    if (selector.options.length > step.equipment) {
+      selector.selectedIndex = step.equipment;
+      selector.dispatchEvent(new Event('change'));
+    }
+  }
+  renderGuideDiagram();
+}
+
+function refreshGuide(solution) {
+  if (current !== 0) return;
+  guideResult = solution;
+  guideSteps = buildGuideSteps(solution?.system);
+  if ($('intro-steps').childElementCount !== guideSteps.length || $('intro-steps').dataset.case !== activity.type) {
+    $('intro-steps').dataset.case = activity.type;
+    $('intro-steps').replaceChildren(...guideSteps.map(({name}, i) => {
+      const row = item('li'), button = item('button', (i+1)+'. '+name);
+      button.type = 'button';
+      button.addEventListener('click', () => showGuideStep(i, true));
+      row.append(button);
+      return row;
+    }));
+  }
+  showGuideStep(guideIndex);
+}
+
+$('intro-prev').addEventListener('click', () => showGuideStep(guideIndex-1, true));
+$('intro-next').addEventListener('click', () => showGuideStep(guideIndex+1, true));
+$('intro-view').addEventListener('change', e => {
+  guideView = e.target.value;
+  renderGuideDiagram();
+});
+$('intro-range').addEventListener('input', e => {
+  guideFlow[isQuinoa() ? 'moisture' : 'recovery'] = Number(e.target.value);
+  renderGuideDiagram();
+});
+
+function setSessionCharts(kind) {
+  $('cartas-ingenieria').hidden = !kind;
+  if (!kind) return;
+  const moody = kind === 'moody';
+  $('weekly-chart-title').textContent = moody ? 'Semana 9 · diagrama de Moody' : 'Carta psicrométrica básica';
+  $('weekly-chart-help').textContent = moody
+    ? 'Ubica Reynolds en el eje horizontal y busca la curva de rugosidad relativa. Lee el factor de Darcy en el eje vertical.'
+    : 'Ubica el bulbo seco y sigue hasta la curva de humedad relativa. Lee la masa de vapor por kilogramo de aire seco en el eje vertical. Las curvas de humedad relativa van de 10 % a 100 %, en pasos de 10 %.';
+}
+
 function renderRoute(streams = []) {
   const names = ['Entrada / foco frío', activity.name, 'Salida / foco caliente'];
   const labels = streams.length ? streams : names;
@@ -111,6 +327,7 @@ function calculate() {
   }));
   $('weekly-steps').replaceChildren(...solution.steps.map(step => item('li', step)));
   renderRoute(solution.streams);
+  refreshGuide(solution);
   renderCycle(solution.cycle);
   selectChart(activity.chart, solution.chartPoint ?? (current === 2 ? values : undefined));
   plant?.setFlowSpeed(values[0] / activity.inputs[0].value);
@@ -123,6 +340,7 @@ function error(message) {
   $('weekly-steps').replaceChildren();
   renderRoute();
   renderCycle(null);
+  refreshGuide(null);
 }
 
 function activate(index, { focus = false, writeUrl = false } = {}) {
@@ -136,6 +354,10 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
     $('s10-select').value = mode;
   }
   activity = cases ? cases[mode] : lesson;
+  $('intro-guide').hidden = index !== 0;
+  $('weekly-balance-panel').hidden = index === 0;
+  if (index === 0) guideIndex = 0;
+  setSessionCharts(activity.chart);
   for (const [i, button] of buttons) {
     button.setAttribute('aria-selected', String(i === index));
     button.tabIndex = i === index ? 0 : -1;
