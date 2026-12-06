@@ -117,3 +117,19 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 #cycle-plot .ph-quality{fill:#a0dacf;font-size:12px}
 #mollier-p,#mollier-h{max-width:180px}
 #weekly-cycle label{display:inline-block;margin:8px 10px 0 0}
+
+#weekly-streams-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,.85fr) minmax(0,1fr);align-items:center;gap:9px;padding:12px 0}
+.balance-ports{display:grid;gap:7px;min-width:0}
+.balance-ports>small,.process-boundary small{color:#acc5d6}
+.flow-port{display:grid;gap:3px;border-left:3px solid #54d7eb;background:#0b2230;padding:8px;border-radius:5px;font-size:13px}
+.flow-port.energy{border-color:#f9aa60;background:#382c25}
+.flow-port span{color:#c1dce8;font-size:12px}
+.process-boundary{display:grid;text-align:center;gap:5px;padding:10px 6px;border:1.5px dashed #82a8b9;border-radius:9px;background:#132d40;font-size:13px;overflow-wrap:anywhere}
+.process-boundary span{font-size:12px;color:#c1dce8}
+.balance-key{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:0;font-size:12px}
+.balance-key span::before{content:'●';color:#54d7eb;margin-right:5px}
+.balance-key span:nth-child(2)::before{color:#f9aa60}
+#weekly-route.visually-replaced{display:none}
+.equation-panel{min-width:0;overflow-x:auto;color:#f5f7fa;background:#101e2b;border:1px solid #30485a;border-radius:8px;padding:10px 12px;margin:8px 0 12px}
+.equation-panel math{font-size:clamp(16px,2vw,22px);margin:9px auto}
+@media(max-width:500px){#weekly-streams-layout{grid-template-columns:1fr}.process-boundary{padding:10px}}

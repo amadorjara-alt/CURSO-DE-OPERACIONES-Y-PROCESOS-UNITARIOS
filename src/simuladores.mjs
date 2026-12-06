@@ -1,5 +1,5 @@
-import { humidity, friction, moistAirState } from './calculos.mjs?v=20261206-2';
-import { format } from './dom.mjs?v=20261206-2';
+import { humidity, friction, moistAirState } from './calculos.mjs?v=20261206-3';
+import { format } from './dom.mjs?v=20261206-3';
 
 const f = value => format.format(value);
 const field = (label, unit, value, min = 0, max = Infinity, step = 'any') =>

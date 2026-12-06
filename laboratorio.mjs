@@ -1,7 +1,7 @@
-import { byId as $, format } from './src/dom.mjs?v=20261206-2';
-import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-2';
-import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-2';
-import { setChartCase } from './src/cartas.mjs?v=20261206-2';
+import { byId as $, format } from './src/dom.mjs?v=20261206-3';
+import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-3';
+import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-3';
+import { setChartCase } from './src/cartas.mjs?v=20261206-3';
 
 const tabs = $('weekly-tabs');
 const panel = $('weekly-work');
@@ -20,6 +20,108 @@ const item = (tag, text) => {
 };
 
 
+
+
+const mathNS='http://www.w3.org/1998/Math/MathML';
+function mathNode(tag,text,...children){
+  const node=document.createElementNS(mathNS,tag);
+  if(text)node.textContent=text;
+  if(children.length)node.append(...children);
+  return node;
+}
+const subs=new Map(Object.entries({'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','ₑ':'e','ⱼ':'j','ₐ':'a','ₕ':'h','ᵢ':'i','ₛ':'s'}));
+function mathTokens(body){
+  const tokens=body.match(/\d+(?:[.,]\d+)?|[A-Za-zα-ωΑ-ΩÀ-ɏ\u0300-\u036fḀ-ỿ]+|[₀₁₂₃₄ₑⱼₐₕᵢₛ]+|[^\s]/gu)??[];
+  const nodes=[];
+  for(let i=0;i<tokens.length;i++){
+    const token=tokens[i];
+    if(token==='_'&&nodes.length&&tokens[i+1])nodes.push(mathNode('msub',null,nodes.pop(),mathNode('mi',tokens[++i])));
+    else if([...token].every(c=>subs.has(c))&&nodes.length)nodes.push(mathNode('msub',null,nodes.pop(),mathNode('mi',[...token].map(c=>subs.get(c)).join(''))));
+    else if(token==='²'&&nodes.length)nodes.push(mathNode('msup',null,nodes.pop(),mathNode('mn','2')));
+    else nodes.push(mathNode(/^\d/.test(token)?'mn':/^\p{L}/u.test(token)?'mi':'mo',token));
+  }
+  return mathNode('mrow',null,...nodes);
+}
+function equationPart(text){
+  let depth=0;
+  const slots=[];
+  for(let i=0;i<text.length;i++){
+    if('(['.includes(text[i]))depth++;
+    else if(')]'.includes(text[i]))depth--;
+    else if(depth===0&&text[i]==='/')slots.push(i);
+  }
+  if(slots.length===1){
+    const slash=slots[0];
+    return mathNode('mfrac',null,mathTokens(text.slice(0,slash)),mathTokens(text.slice(slash+1)));
+  }
+  return mathTokens(text);
+}
+function showEquation(target,value){
+  target.replaceChildren(...value.split(/\s{2,}|\n/).filter(Boolean).map(line=>{
+    const math=mathNode('math',null);
+    math.setAttribute('display','block');
+    line.split('=').forEach((part,i)=>{
+      if(i)math.append(mathNode('mo','='));
+      math.append(equationPart(part));
+    });
+    return math;
+  }));
+}
+function makePort(title,detail,tone='material'){return {title,detail,tone};}
+function balanceOverview(values,solution) {
+  const [a,b,c,d,e,g,h]=values;
+  const fmt=(v,u)=>Number.isFinite(v)?format.format(v)+' '+u:'';
+  const metric=(name)=>{const row=solution?.metrics.find(m=>m.label===name);return row?fmt(row.value,row.unit):'';};
+  const port=makePort;
+  const energy=(name,value)=>port(name,value,'energy');
+  const symbol=(arr)=>arr.map(name=>port(name,''));
+  if(activity.type==='humidifier')return {inlets:symbol(['Aire seco','Vapor de agua']),outlets:[port('Aire húmedo',metric('Razón de humedad'))],eq:'ṁaire húmedo = ṁaire seco + ṁvapor'};
+  if(activity.type==='dryer')return {inlets:[port('Aire seco',fmt(a,'kg/s')),port('Producto húmedo','')],outlets:[port('Aire húmedo',fmt(c,'g/kg aire seco')),port('Producto seco',''),energy('Carga latente',metric('Carga latente aproximada'))],eq:'ṁagua = ṁaire seco(ωs − ωe)   ṁsólidos,e = ṁsólidos,s'};
+  if(activity.type==='heater'&&current===2)return {inlets:[port('Aire húmedo A',fmt(a,'kg/s de aire seco')),energy('Calor al aire',metric('Potencia térmica'))],outlets:[port('Aire húmedo B',metric('Entalpía de salida'))],eq:'ṁas,A = ṁas,B   ωA = ωB'};
+  if(activity.type==='mixer'&&current===2)return {inlets:[port('Aire A',fmt(a,'kg/s de aire seco')),port('Aire B',fmt(d,'kg/s de aire seco'))],outlets:[port('Aire mezclado',metric('Caudal seco de mezcla'))],eq:'ṁas,M = ṁas,A + ṁas,B   ṁas,M ωM = ṁas,A ωA + ṁas,B ωB'};
+  if(activity.type==='exchanger'&&current===11)return {inlets:[port('Aire húmedo',fmt(a,'kg/s de aire seco'))],outlets:[port('Aire enfriado',''),port('Condensado',metric('Condensado')),energy('Calor extraído',metric('Carga térmica de enfriamiento'))],eq:'ṁas,A = ṁas,B   ṁcond = ṁas(ωA−ωB)'};
+  switch(current){
+    case 1:return {inlets:[port('Combustible',fmt(a,'kg/h')),port('Aire de combustión','ṁaire')],outlets:[port('Gases de combustión','ṁgases'),energy('Calor útil',metric('Potencia útil')),energy('Pérdidas',metric('Pérdidas'))],eq:'ṁcomb + ṁaire = ṁgases   Pcomb = Pútil + Ppérdidas'};
+    case 3:return {inlets:[port('Corriente A',fmt(a,'kg/h')),port('Corriente B',fmt(c,'kg/h'))],outlets:[port('Solución mezclada',metric('Caudal mezclado'))],eq:'ṁs = ṁA + ṁB   ṁs xs = ṁA xA + ṁB xB'};
+    case 4:return {inlets:[port('Reactivo A',fmt(a,'mol/s')),port('Reactivo B',fmt(b,'mol/s'))],outlets:[port('A remanente',metric('A sin reaccionar')),port('B remanente',metric('B sin reaccionar')),port('Producto C',metric('C producido'))],eq:'ṅi,s = ṅi,e + νi ξ'};
+    case 5:return {inlets:[port('Agua de entrada',fmt(a,'kg/s')),energy('Calor sensible',metric('Calor sensible'))],outlets:[port('Agua caliente',fmt(a,'kg/s'))],eq:'ṁentrada = ṁsalida   Q̇ = ṁcp(Ts−Te)'};
+    case 6:return {inlets:[port('Alimentación',fmt(a,'kg/h')),energy('Carga latente',metric('Carga latente'))],outlets:[port('Vapor',metric('Vapor de agua')),port('Concentrado',metric('Concentrado'))],eq:'F = L + V   F xF = L xL'};
+    case 8:{
+      const mass=values.length===6?e*a*Math.PI*b*b/4:NaN;
+      return {inlets:[port('Sección 1',fmt(mass,'kg/s'))],outlets:[port('Sección 2',fmt(mass,'kg/s')),energy('Pérdida de presión',metric('Caída de presión'))],eq:'ρ₁A₁v₁ = ρ₂A₂v₂'};
+    }
+    case 9:{
+      const type=activity.type, mass=type==='pump' ? fmt(1000*a/3600,'kg/s') :
+        type==='pump-pd' ? fmt(a,'m³/h') : fmt(1.2*a/3600,'kg/s');
+      return {inlets:[port('Fluido · succión',mass),energy('Potencia al eje',metric('Potencia en el eje')||metric('Potencia de compresión estimada')||metric('Potencia total escalonada'))],outlets:[port('Fluido · descarga',type==='pump-pd' ? 'Mismo caudal para líquido incompresible' : mass)],eq:'ṁ₁ = ṁ₂'};
+    }
+    case 10:return {inlets:[port('Corriente caliente',fmt(c,'°C')),port('Corriente fría',fmt(e,'°C'))],outlets:[port('Caliente · salida',fmt(d,'°C')),port('Fría · salida',fmt(g,'°C'))],eq:'ṁcaliente,e = ṁcaliente,s   ṁfría,e = ṁfría,s   Q̇ = UAΔTml'};
+    case 12:return {inlets:[port('Alimentación',fmt(a,'kg/h'))],outlets:[port('Producto',metric('Producto')),port('Residuo',metric('Residuo'))],eq:'F = P + R   F xF = P xP + R xR'};
+    case 13:return {inlets:[energy('Calor al evaporador',metric('Capacidad frigorífica')),energy('Trabajo al compresor',metric('Potencia del compresor'))],outlets:[energy('Calor del condensador',metric('Calor rechazado')),port('Refrigerante recirculante',fmt(g,'kg/s'))],eq:'ṁ₁ = ṁ₂ = ṁ₃ = ṁ₄   Q̇_c = Q̇_e + Ẇ_c   COP = Q̇_e/Ẇ_c',loop:true};
+    default:return null;
+  }
+}
+function renderOverview(values=[],solution=null){
+  const box=$('weekly-streams-visual');
+  const data=solution?.balance?null:balanceOverview(values,solution);
+  box.hidden=!data;
+  $('weekly-route').classList.toggle('visually-replaced',!!data);
+  if(!data)return;
+  const column=(ports,label,exit)=>{
+    const group=item('div');group.className='balance-ports';group.append(item('small',label));
+    ports.forEach(({title,detail,tone})=>{
+      const bar=item('div');bar.className='flow-port '+tone;
+      bar.append(item('strong', (exit?'→ ':'')+title+(exit?'':' →')),item('span',detail));
+      group.append(bar);
+    });
+    return group;
+  };
+  const center=item('div');center.className='process-boundary';
+  center.append(item('small','Frontera del sistema'),item('strong',activity.name));
+  if(data.loop)center.append(item('span','Evaporador → compresor → condensador → válvula → evaporador'));
+  $('weekly-streams-layout').replaceChildren(column(data.inlets,'Entra',false),center,column(data.outlets,'Sale o recircula',true));
+  showEquation($('weekly-balance-equations'),data.eq);
+}
 
 const howTo = {
   quinoa: ['Inspecciona la limpieza, el acondicionamiento, el secado y la molienda en ese orden.', 'Sigue el caudal después de cada operación y calcula el rendimiento global.'],
@@ -278,7 +380,7 @@ function showGuideStep(index, jumpToEquipment = false) {
   $('intro-progress').textContent = 'Paso ' + (guideIndex + 1) + ' de ' + guideSteps.length;
   $('intro-step-title').textContent = step.name;
   $('intro-step-help').textContent = step.text;
-  $('intro-step-math').textContent = step.formula || '';
+  showEquation($('intro-step-math'),step.formula || '');
   $('intro-step-math').hidden = !step.formula;
   $('intro-prev').disabled = guideIndex === 0;
   $('intro-next').disabled = guideIndex === guideSteps.length - 1;
@@ -483,6 +585,7 @@ function calculate() {
   $('weekly-steps').replaceChildren(...solution.steps.map(step => item('li', step)));
   renderRoute(solution.streams);
   renderBalanceSheet(solution.balance);
+  renderOverview(values,solution);
   refreshGuide(solution);
   renderCycle(solution.cycle);
   setChartCase(activity.chart, { point:solution.chartPoint, airChart:solution.airChart });
@@ -496,6 +599,7 @@ function error(message) {
   $('weekly-steps').replaceChildren();
   renderRoute();
   renderBalanceSheet(null);
+  renderOverview();
   renderCycle(null);
   refreshGuide(null);
 }
@@ -550,7 +654,7 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('weekly-problem').textContent = activity.brief + ' ' + goal + ' Usa como punto de partida los valores de la tabla.';
   $('weekly-controls').textContent = 'Pulsa Iniciar flujo, gira la vista 3D y selecciona una unidad para inspeccionarla. ' + walkthrough;
   $('weekly-experiment').textContent = 'Cambia una entrada a la vez, sigue el diagrama y compara con el caso inicial usando Restablecer.';
-  $('weekly-formula').textContent = activity.formula;
+  showEquation($('weekly-formula'),activity.formula);
   $('weekly-note').textContent = activity.source || (activity.provisional
     ? 'Práctica provisional. La sesión oficial de Semana 1 está pendiente de cotejo.'
     : 'Caso de práctica del tema S'+String(index+1).padStart(2,'0')+'. Datos didácticos.');
@@ -624,7 +728,7 @@ $('count').textContent = available.length;
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/vista 3Ds.mjs').then(module => {
+import('./src/maquetas.mjs?v=20261206-3').then(module => {
   plant = module;
   plant.updatePlant(activity);
   calculate();
