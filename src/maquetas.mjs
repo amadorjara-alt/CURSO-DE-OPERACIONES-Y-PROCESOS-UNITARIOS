@@ -6,6 +6,7 @@ const frame = $('weekly-view');
 const selector = $('weekly-equipment');
 const button = $('weekly-run');
 const resetCamera = $('weekly-camera');
+const focusCamera = $('weekly-focus');
 const metal = 0x9ba8ac, dark = 0x34434b, accent = 0x43bfb2, hot = 0xf3a35c, cold = 0x68aaff;
 const steel=0xaebbc1, paint=0x687e83, safety=0xdca044, rubber=0x252e34;
 const parts = [];
@@ -33,14 +34,42 @@ function cylinder(group, radius, length, color, position, axis = 'y') {
 }
 
 function line(group, points, color, radius = .085) {
-  const vectors = points.map(point => new T.Vector3(...point));
-  vectors.slice(0, -1).forEach((start, index) => {
-    const end = vectors[index + 1];
-    const direction = end.clone().sub(start);
-    const center = start.clone().lerp(end, .5);
-    const segment = cylinder(group, radius, direction.length() + radius * .45, color, center.toArray());
-    segment.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction.normalize());
-  });
+  const vertices=points.map(point=>new T.Vector3(...point));
+  if(vertices.length<2)return;
+  const pipe=new T.CurvePath();
+  let last=vertices[0];
+  for(let i=1;i<vertices.length-1;i++){
+    const corner=vertices[i],previous=vertices[i-1],next=vertices[i+1];
+    const before=corner.distanceTo(previous),after=corner.distanceTo(next);
+    if(before<.0001||after<.0001)continue;
+    const bend=Math.min(.24,before*.26,after*.26);
+    const entry=corner.clone().lerp(previous,bend/before);
+    const exit=corner.clone().lerp(next,bend/after);
+    pipe.add(new T.LineCurve3(last,entry));
+    pipe.add(new T.QuadraticBezierCurve3(entry,corner,exit));
+    last=exit;
+  }
+  pipe.add(new T.LineCurve3(last,vertices.at(-1)));
+  if(pipe.getLength()<.0001)return;
+  const materialColor=color===hot?0xaa6847:color===cold?0x587a95:color===accent?0x4f817b:color;
+  object(group,new T.TubeGeometry(pipe,Math.max(16,vertices.length*12),radius,13,false),materialColor);
+  const ends=[0,1];
+  for(const fraction of ends){
+    const point=pipe.getPointAt(fraction),axis=pipe.getTangentAt(fraction).normalize();
+    const collar=cylinder(group,radius*1.34,.05,steel,point.toArray());
+    collar.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis);
+    const stripe=cylinder(group,radius*1.08,.09,color,pipe.getPointAt(fraction===0?.04:.96).toArray());
+    stripe.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis);
+  }
+  if(group!==model)return;
+  for(let i=0;i<vertices.length-1;i++){
+    const a=vertices[i],b=vertices[i+1];
+    if(Math.abs(a.y-b.y)>.035||a.y<.5||a.distanceTo(b)<2.8)continue;
+    const center=a.clone().lerp(b,.5);
+    box(group,[.11,center.y-.12,.12],dark,center.x,(center.y-.12)/2,center.z);
+    box(group,[.27,.055,.23],steel,center.x,.025,center.z);
+    box(group,[.22,.07,.23],dark,center.x,center.y-radius-.016,center.z);
+  }
 }
 
 function ring(group,r,t,x,y,z,axis='y',color=steel){
@@ -720,8 +749,22 @@ try {
 } catch {
   frame.textContent = 'Vista 3D no disponible. El esquema y los cálculos siguen activos.';
   resetCamera.disabled = true;
+  focusCamera.disabled = true;
 }
 resetCamera.addEventListener('click', () => controls?.reset());
+focusCamera.addEventListener('click', () => {
+  const part=parts[selector.selectedIndex];
+  if(!part||!camera||!controls)return;
+  const bounds=new T.Box3().setFromObject(part.group);
+  if(bounds.isEmpty())return;
+  const at=bounds.getCenter(new T.Vector3());
+  const size=bounds.getSize(new T.Vector3());
+  const distance=Math.max(2.6,Math.max(size.x,size.y,size.z)*2.15/Math.min(camera.aspect,1.25));
+  const direction=camera.position.clone().sub(controls.target).normalize();
+  camera.position.copy(at).addScaledVector(direction,distance);
+  controls.target.copy(at);
+  controls.update();
+});
 selector.addEventListener('change', () => inspect(selector.selectedIndex));
 button.addEventListener('click', () => setRunning(!running));
 

@@ -156,3 +156,9 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 .lesson-theory .equation-panel{max-width:900px}
 .lesson-exercises{margin-top:12px;border-left:3px solid #43d9c7}
 #weekly-exercises{scroll-margin-top:45px}
+
+.theory-worked{margin-top:15px;border:1px solid #34566a;border-radius:10px;padding:14px 17px;background:#0c2230}
+.theory-worked h4:first-child{margin-top:0}
+#theory-quiz{margin:8px 0 10px}
+#theory-quiz summary{cursor:pointer;display:list-item;color:#9ce3e5;font-weight:650}
+#theory-quiz p{margin:9px 0 0;color:#cee5ed}

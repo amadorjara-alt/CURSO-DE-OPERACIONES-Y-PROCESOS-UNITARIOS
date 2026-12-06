@@ -899,3 +899,98 @@ export const weeklyTheory = [
     ]
   ]
 ];
+
+export const theoryExamples = [
+  [
+    "Sigue 500 kg/h de materia prima a través de una línea con 40 kg/h de mermas.",
+    "ṁ_producto = 500−40 = 460 kg/h",
+    "¿Qué caudal cuenta como entrada en el balance global?",
+    "Cuenta los 500 kg/h de materia prima. Las corrientes entre operaciones quedan dentro de la frontera.",
+    "ref-costa"
+  ],
+  [
+    "Un quemador consume 36 kg/h con PCI de 40 MJ/kg. La eficiencia es 80 %.",
+    "P_comb = (36·40)/3,6 = 400 kW   P_útil = 0,80·400 = 320 kW",
+    "¿Cómo cierras el balance térmico simplificado?",
+    "Resta la potencia útil a la de entrada. Las pérdidas suman 80 kW sobre la base del PCI.",
+    "ref-costa"
+  ],
+  [
+    "El aire a 25 °C tiene ω = 0,010 kg/kg de aire seco. Calcula su entalpía.",
+    "h = 1,006·25 + 0,010(2501+1,86·25) ≈ 50,6 kJ/kg",
+    "¿Puedes sustituir 10 directamente si la carta muestra 10 g/kg?",
+    "Convierte primero a 0,010 kg/kg. La ecuación multiplica ω por la entalpía de un kilogramo de vapor.",
+    "ref-costa"
+  ],
+  [
+    "Mezcla 100 kg/h al 20 % de soluto con 50 kg/h de agua pura.",
+    "x_s = (100·0,20+50·0)/(100+50) ≈ 0,1333",
+    "¿Qué operación permite calcular la composición sin promediar directamente los porcentajes?",
+    "Suma el soluto de ambas entradas y divídelo por el caudal total. La mezcla contiene 13,33 % de soluto.",
+    "ref-mccabe-1"
+  ],
+  [
+    "Para A + 2B → C entran 5 mol/s de A y 8 mol/s de B. Reacciona el 75 % del limitante.",
+    "ξ̇ = 0,75·min(5;8/2) = 3 mol/s",
+    "¿Qué sale si C estaba ausente en la alimentación?",
+    "Salen 2 mol/s de A, 2 mol/s de B y 3 mol/s de C. B limita porque permite un avance máximo de 4 mol/s.",
+    "ref-levenspiel"
+  ],
+  [
+    "Calienta 2 kg/s de agua de 20 a 35 °C con cp ≈ 4,18 kJ/(kg·K).",
+    "Q̇ = 2·4,18·(35−20) = 125,4 kW",
+    "¿En qué condiciones se aplica directamente este cálculo?",
+    "Con agua líquida, calor específico aproximadamente constante y cambios despreciables de energía cinética y potencial.",
+    "ref-costa"
+  ],
+  [
+    "Concentra 600 kg/h de solución del 10 % al 30 % en sólidos, sin arrastrar sólidos al vapor.",
+    "L = (600·0,10)/0,30 = 200 kg/h   V = 600−200 = 400 kg/h",
+    "¿Por qué se resuelve primero la masa de vapor?",
+    "Porque el calor latente depende de esa masa. Si λ = 2257 kJ/kg, la carga latente es aproximadamente 251 kW.",
+    "ref-mccabe-1"
+  ],
+  null,
+  [
+    "Agua con ρ = 1000 kg/m³ y μ = 0,001 Pa·s circula a 2 m/s en una tubería de 0,05 m.",
+    "Re = (1000·2·0,05)/0,001 = 100000",
+    "¿Debes usar 64/Re para el factor de fricción?",
+    "Con ese Reynolds estás en régimen turbulento. Usa la rugosidad relativa y la carta de Moody o una correlación equivalente.",
+    "ref-mccabe-1"
+  ],
+  [
+    "Una bomba mueve agua a 0,010 m³/s y añade 20 m de altura. Su eficiencia es 70 %.",
+    "P_h = 1000·9,81·0,010·20 ≈ 1,96 kW   P_eje = 1,96/0,70 ≈ 2,80 kW",
+    "¿Cuál de las dos potencias usas como base para dimensionar el motor?",
+    "Usa la potencia en el eje y aplica el margen de servicio, considerando las condiciones de operación.",
+    "ref-mccabe-1"
+  ],
+  [
+    "Un intercambiador tiene U = 300 W/(m²·K), A = 5 m² y una diferencia media logarítmica de 20 K.",
+    "Q̇ = 300·5·20 = 30000 W = 30 kW",
+    "¿Qué diferencia de temperatura debes usar?",
+    "Usa la media logarítmica construida con las diferencias de ambos extremos según cómo circulen los fluidos.",
+    "ref-mccabe-1"
+  ],
+  [
+    "Seca un lote de 100 kg de 40 % a 10 % de humedad en base húmeda.",
+    "m_s = 100(1−0,40) = 60 kg   m_f = 60/(1−0,10) ≈ 66,67 kg",
+    "¿Cuánta agua se retira?",
+    "Se retiran 33,33 kg. Los 60 kg de sólidos secos conservados dan la base para calcular la masa final.",
+    "ref-correa-lab"
+  ],
+  [
+    "Una alimentación de 100 kg/h contiene 20 % de soluto. El producto va al 50 % y el residuo al 5 %.",
+    "P = 100(0,20−0,05)/(0,50−0,05) ≈ 33,33 kg/h",
+    "¿Qué diferencia hay entre pureza y recuperación en este caso?",
+    "La pureza es 50 %. La recuperación es aproximadamente 83,33 %, porque el producto lleva 16,67 kg/h de los 20 kg/h de soluto alimentado.",
+    "ref-correa"
+  ],
+  [
+    "El refrigerante fluye a 0,10 kg/s con h₁ = 400, h₂ = 430 y h₃ = h₄ = 250 kJ/kg.",
+    "Q̇_e = 0,10(400−250) = 15 kW   Ẇ_c = 0,10(430−400) = 3 kW   COP = 15/3 = 5",
+    "¿Cuánto calor rechaza el condensador?",
+    "Rechaza 18 kW: suma los 15 kW absorbidos en el evaporador y los 3 kW aportados por el compresor.",
+    "ref-costa"
+  ]
+];

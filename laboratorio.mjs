@@ -1,5 +1,5 @@
 import { byId as $, format } from './src/dom.mjs?v=20261206-5';
-import { scenarios as lessons, weeklyTheory } from './src/simuladores.mjs?v=20261206-6';
+import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simuladores.mjs?v=20261206-8';
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 
@@ -706,6 +706,16 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   showEquation($('lesson-equations'),equations);
   $('lesson-units').textContent = units;
   $('lesson-method').replaceChildren(...method.map(step => item('li',step)));
+  const [example,exampleMath,question,explanation,reading]=theoryExamples[index];
+  $('theory-example').textContent=example;
+  showEquation($('theory-example-math'),exampleMath);
+  $('theory-question').textContent=question;
+  $('theory-answer').textContent=explanation;
+  $('theory-reading').href='#'+reading;
+  if($('theory-quiz').dataset.week!==String(index)){
+    $('theory-quiz').open=false;
+    $('theory-quiz').dataset.week=String(index);
+  }
   $('lesson-case-count').textContent = cases
     ? cases.length + ' ejercicios interactivos · usa el selector para cambiar de caso.'
     : '1 ejercicio interactivo · ajusta los datos y sigue el cálculo.';
@@ -789,7 +799,7 @@ $('count').textContent = available.length;
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261206-7').then(module => {
+import('./src/maquetas.mjs?v=20261206-8').then(module => {
   plant = module;
   plant.updatePlant(activity);
   calculate();
@@ -797,5 +807,6 @@ import('./src/maquetas.mjs?v=20261206-7').then(module => {
   $('weekly-view').textContent = 'La vista 3D requiere WebGL y acceso a Three.js. Puedes practicar con el esquema y los cálculos.';
   $('weekly-run').disabled = true;
   $('weekly-camera').disabled = true;
+  $('weekly-focus').disabled = true;
   $('weekly-equipment').disabled = true;
 });
