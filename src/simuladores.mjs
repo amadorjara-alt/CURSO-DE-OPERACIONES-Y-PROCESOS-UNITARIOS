@@ -1,4 +1,4 @@
-import { humidity, friction } from './calculos.mjs';
+import { humidity, friction, moistAirState } from './calculos.mjs';
 import { format } from './dom.mjs';
 
 const f = value => format.format(value);
@@ -133,16 +133,21 @@ export const lessons = [
   {
     topic: 'Energía, vapor y humedad', name: 'Cámara de aire húmedo', type: 'humidifier', chart: 'air',
     brief: 'Estima la razón de humedad y la entalpía a partir del bulbo seco y la humedad relativa.',
-    inputs: [field('Temperatura de bulbo seco', '°C', 25, 0, 40), percent('Humedad relativa', 50)],
+    inputs: [field('Temperatura de bulbo seco', '°C', 25, 0, 60), percent('Humedad relativa', 50), field('Presión atmosférica absoluta', 'kPa', 101.325, 70, 110)],
     formula: 'pv = φ · psat(T)     ω = 0,622pv/(P − pv)     h ≈ 1,006T + ω(2501 + 1,86T)',
     check: 'Con la temperatura fija, aumenta la humedad relativa y sigue el punto en la carta.',
-    solve([t, rh]) {
-      const omega = humidity(t, rh) / 1000, h = 1.006 * t + omega * (2501 + 1.86 * t);
-      return answer([metric('Razón de humedad', omega * 1000, 'g/kg aire seco'), metric('Entalpía aproximada', h, 'kJ/kg aire seco')],
-        ['Obtén la presión parcial del vapor multiplicando la presión de saturación a ' + f(t) + ' °C por φ = ' + f(rh / 100) + '.',
-         'Calcula ω tomando P = 101,325 kPa.',
-         'Usa ω = ' + f(omega) + ' kg/kg de aire seco en la ecuación de entalpía.'],
-        ['Aire · ' + f(t) + ' °C', 'Estado · ' + f(rh) + ' % HR', 'ω · ' + f(omega * 1000) + ' g/kg']);
+    solve([t, rh, p]) {
+      const omega = humidity(t, rh, p) / 1000, state = moistAirState(t, omega, p);
+      const metrics = [metric('Razón de humedad', omega * 1000, 'g/kg aire seco'),
+        metric('Entalpía aproximada', state.h, 'kJ/kg aire seco'), metric('Bulbo húmedo aproximado',state.wet,'°C'),
+        metric('Volumen específico',state.v,'m³/kg aire seco')];
+      if (state.dew !== null) metrics.push(metric('Punto de rocío aproximado',state.dew,'°C'));
+      return { ...answer(metrics,
+        ['Obtén la presión parcial de vapor a partir de la temperatura y la humedad relativa: pv = ' + f(state.pv) + ' kPa.',
+         'Usa la presión del caso: ω = 0,622 · pv/(P − pv), con P = ' + f(p) + ' kPa.',
+         'Usa ω = ' + f(omega) + ' kg/kg de aire seco en la ecuación de entalpía. En la carta, baja hacia el eje x para leer el bulbo seco y proyecta horizontalmente para leer ω.'],
+        ['Aire · ' + f(t) + ' °C', 'Estado · ' + f(rh) + ' % HR', 'ω · ' + f(omega * 1000) + ' g/kg']),
+        airChart: { pressure:p, points:[{ label:'A', t, omega }] } };
     }
   },
   {
@@ -260,17 +265,23 @@ export const lessons = [
     topic: 'Balance de materia y energía con aire', name: 'Secador por aire', type: 'dryer', chart: 'air',
     brief: 'Sigue el agua que sale del producto y pasa a la corriente de aire.',
     inputs: [positive('Flujo de aire seco', 'kg/s', 2), field('Humedad de entrada', 'g/kg aire seco', 7, 0, 50),
-      field('Humedad de salida', 'g/kg aire seco', 13, 0, 50), positive('Calor latente aproximado', 'kJ/kg', 2400)],
-    formula: 'ṁagua = ṁas(ωs−ωe)/1000     Q̇lat ≈ ṁagua λ',
+      field('Humedad de salida', 'g/kg aire seco', 13, 0, 70), positive('Calor latente aproximado', 'kJ/kg', 2400),
+      field('Bulbo seco a la entrada', '°C', 45, 0, 60), field('Bulbo seco a la salida', '°C', 30, 0, 60),
+      field('Presión atmosférica absoluta', 'kPa', 101.325, 70, 110)],
+    formula: 'ṁagua = ṁas(ωs−ωe)/1000     Q̇lat ≈ ṁagua λ     ΔḢaire = ṁas(hs−he)',
     check: 'Iguala las humedades de entrada y salida y verifica el balance de agua.',
-    solve([air, wi, wo, latent]) {
+    solve([air, wi, wo, latent, ti, to, p]) {
       if (wo < wi) throw Error('Para este secador, el aire de salida debe contener al menos tanta humedad como el aire de entrada.');
+      const inlet = moistAirState(ti, wi/1000, p), outlet = moistAirState(to, wo/1000, p);
       const water = air * (wo - wi) / 1000;
-      return answer([metric('Agua retirada', water * 3600, 'kg/h'), metric('Carga latente aproximada', water * latent, 'kW')],
+      return { ...answer([metric('Agua retirada', water * 3600, 'kg/h'), metric('Carga latente aproximada', water * latent, 'kW'),
+        metric('Cambio de flujo de entalpía del aire', air * (outlet.h - inlet.h), 'kW')],
         ['Resta las humedades: ' + f(wo) + ' − ' + f(wi) + ' = ' + f(wo - wi) + ' g/kg de aire seco.',
          'Convierte a kg/kg, multiplica por el flujo de aire seco y expresa el agua retirada en kg/h.',
-         'Multiplica ṁagua en kg/s por λ para estimar solo la carga latente.'],
-        ['Aire · ω = ' + f(wi) + ' g/kg', 'Agua retirada · ' + f(water * 3600) + ' kg/h', 'Aire · ω = ' + f(wo) + ' g/kg']);
+         'Multiplica ṁagua en kg/s por λ para estimar solo la carga latente.',
+         'En la carta, une A (entrada) con B (salida). Calcula ṁas(hB − hA) para obtener el cambio de entalpía del aire.'],
+        ['Aire · ω = ' + f(wi) + ' g/kg', 'Agua retirada · ' + f(water * 3600) + ' kg/h', 'Aire · ω = ' + f(wo) + ' g/kg']),
+        airChart: { pressure:p, points:[{label:'A',t:ti,omega:wi/1000},{label:'B',t:to,omega:wo/1000}] } };
     }
   },
   {

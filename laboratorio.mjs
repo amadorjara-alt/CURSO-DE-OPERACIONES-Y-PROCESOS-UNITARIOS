@@ -1,12 +1,11 @@
 import { byId as $, format } from './src/dom.mjs';
 import { scenarios as lessons } from './src/simuladores.mjs';
-import './src/cartas.mjs';
+import { setChartCase } from './src/cartas.mjs';
 
 const tabs = $('weekly-tabs');
 const panel = $('weekly-work');
 const fields = $('weekly-fields');
 const result = $('weekly-result');
-const chartSelect = $('weekly-chart');
 const available = lessons.flatMap((lesson, index) => lesson ? [index] : []);
 const buttons = new Map();
 const caseChoices = new Map();
@@ -325,12 +324,13 @@ $('intro-range').addEventListener('input', e => {
 
 function setSessionCharts(kind) {
   $('cartas-ingenieria').hidden = !kind;
+  $('chart-apply').hidden = current !== 2;
   if (!kind) return;
   const moody = kind === 'moody';
-  $('weekly-chart-title').textContent = moody ? 'Semana 9 · diagrama de Moody' : 'Carta psicrométrica básica';
+  $('weekly-chart-title').textContent = moody ? 'Semana 9 · diagrama de Moody' : 'Carta psicrométrica interactiva';
   $('weekly-chart-help').textContent = moody
     ? 'Ubica Reynolds en el eje horizontal y busca la curva de rugosidad relativa. Lee el factor de Darcy en el eje vertical.'
-    : 'Ubica el bulbo seco y sigue hasta la curva de humedad relativa. Lee la masa de vapor por kilogramo de aire seco en el eje vertical. Las curvas de humedad relativa van de 10 % a 100 %, en pasos de 10 %.';
+    : 'El eje horizontal muestra el bulbo seco y el derecho la razón de humedad. Sigue horizontalmente hasta la curva de saturación para leer el punto de rocío. Puedes activar las líneas de entalpía, bulbo húmedo y volumen específico.';
 }
 
 function renderRoute(streams = []) {
@@ -390,18 +390,6 @@ function renderCycle(points) {
   $('cycle-plot').replaceChildren(...children);
 }
 
-function selectChart(kind, values) {
-  if (!kind) return;
-  if (chartSelect.value !== kind) {
-    chartSelect.value = kind;
-    chartSelect.dispatchEvent(new Event('change'));
-  }
-  if (!values) return;
-  $('chart-x').value = values[0];
-  $('chart-y').value = values[1];
-  $('chart-x').dispatchEvent(new Event('input'));
-}
-
 function calculate() {
   const values = inputs.map(input => input.valueAsNumber);
   for (const [i, value] of values.entries()) {
@@ -429,7 +417,7 @@ function calculate() {
   renderBalanceSheet(solution.balance);
   refreshGuide(solution);
   renderCycle(solution.cycle);
-  selectChart(activity.chart, solution.chartPoint ?? (current === 2 ? values : undefined));
+  setChartCase(activity.chart, { point:solution.chartPoint, airChart:solution.airChart });
   plant?.setFlowSpeed(values[0] / activity.inputs[0].value);
   saved.set(current+':'+mode, values);
 }
@@ -443,6 +431,13 @@ function error(message) {
   renderCycle(null);
   refreshGuide(null);
 }
+
+$('chart-apply').addEventListener('click', () => {
+  if (current !== 2) return;
+  const chartValues = [$('chart-x'),$('chart-y'),$('chart-pressure')].map(control => control.value);
+  inputs.forEach((input,i) => { input.value=chartValues[i]; });
+  calculate();
+});
 
 function activate(index, { focus = false, writeUrl = false } = {}) {
   if (!lessons[index]) return;

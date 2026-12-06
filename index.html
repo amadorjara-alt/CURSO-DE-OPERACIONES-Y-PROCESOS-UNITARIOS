@@ -75,10 +75,23 @@
   </div>
   <div class="panel" id="cartas-ingenieria" hidden>
     <h3 id="weekly-chart-title">Carta de ingeniería</h3>
-    <select id="weekly-chart" hidden aria-label="Carta de la sesión"><option value="moody">Diagrama de Moody</option><option value="air">Carta psicrométrica básica</option></select>
+    
     <div class="work"><label><span id="chart-label-x"></span><input id="chart-x" type="number" step="any"></label>
     <label><span id="chart-label-y"></span><input id="chart-y" type="number" step="any"></label></div>
-    <canvas id="weekly-graph" width="640" height="340" role="img" aria-label="Curvas de la carta seleccionada y punto de operación"></canvas><p id="chart-value" role="status"></p>
+    
+    <div id="chart-air-controls" hidden>
+      <label for="chart-pressure">Presión absoluta del aire (kPa)</label><input id="chart-pressure" type="number" min="70" max="110" step="any">
+      <fieldset class="chart-layers"><legend>Familias de líneas de la carta</legend>
+        <span class="chart-rh">Humedad relativa y saturación</span>
+        <label class="chart-h"><input id="chart-layer-h" type="checkbox" checked> Entalpía · kJ/kg aire seco</label>
+        <label class="chart-wb"><input id="chart-layer-wet" type="checkbox"> Bulbo húmedo · °C</label>
+        <label class="chart-v"><input id="chart-layer-v" type="checkbox"> Volumen específico · m³/kg aire seco</label>
+      </fieldset>
+      <p class="muted">Haz clic o toca dentro de la carta para leer un punto. También puedes introducir el bulbo seco y la humedad relativa arriba. Las propiedades se aproximan para el rango de estudio, con saturación referida al agua líquida.</p>
+      <button type="button" id="chart-apply">Usar la lectura en el ejercicio</button>
+    </div>
+    <div class="chart-scroll"><canvas id="weekly-graph" width="900" height="520" role="img" aria-label="Curvas de la carta con ejes, estados y punto de lectura"></canvas></div>
+    <p id="chart-value" role="status"></p><dl id="chart-properties" class="chart-properties"></dl>
     <details><summary>Cómo leer las cartas</summary><p id="weekly-chart-help"></p></details>
   </div>
 </section>

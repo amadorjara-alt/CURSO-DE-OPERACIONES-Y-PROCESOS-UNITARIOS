@@ -1,32 +1,237 @@
 import { byId as $, format } from './dom.mjs';
-import { humidity, friction } from './calculos.mjs';
-const graph=$('weekly-graph'), ctx=graph.getContext('2d');
-function drawChart(){
- const kind=$('weekly-chart').value, x=Number($('chart-x').value), y=Number($('chart-y').value);
- ctx.clearRect(0,0,640,340);ctx.fillStyle='#091521';ctx.fillRect(0,0,640,340);ctx.font='13px system-ui';
- const lx=62,ty=28,w=550,h=248;
- ctx.strokeStyle='#334e69';for(let i=0;i<=10;i++){ctx.beginPath();ctx.moveTo(lx+w*i/10,ty);ctx.lineTo(lx+w*i/10,ty+h);ctx.stroke();ctx.beginPath();ctx.moveTo(lx,ty+h*i/10);ctx.lineTo(lx+w,ty+h*i/10);ctx.stroke()}
- const X=t=>lx+w*t,Y=t=>ty+h*(1-t);
- function curve(fn,j=0,k=1){ctx.beginPath();for(let i=0;i<=120;i++){const t=j+(k-j)*i/120,v=fn(t);if(i)ctx.lineTo(X(t),Y(v));else ctx.moveTo(X(t),Y(v))}ctx.stroke()}
- const logF=f=>(Math.log10(f)-Math.log10(.008))/(Math.log10(.1)-Math.log10(.008));
- let px,py,result,label;
- ctx.strokeStyle='#69b9f9';ctx.fillStyle='#cbddec';
- if(kind==='moody'){
-  const re=t=>10**(3+5*t);
-  curve(t=>logF(64/re(t)),0,(Math.log10(2300)-3)/5);
-  for(const e of [0,.0001,.001,.005,.01,.02,.05])curve(t=>logF(friction(re(t),e)),(Math.log10(4010)-3)/5);
-  px=(Math.log10(x)-3)/5;const f=x>=1000&&x<=1e8&&y>=0&&y<=.05?friction(x,y):NaN;
-  py=logF(f);label='Reynolds, escala logarítmica · 10³ a 10⁸';result=Number.isFinite(f)?'Factor de Darcy f = '+format.format(f):'Usa Re entre 1 000 y 100 000 000 y ε/D entre 0 y 0,05. La zona de transición queda sin curva.';
-  ctx.fillText('f = 0,10',4,ty+5);ctx.fillText('0,008',15,ty+h);
- }else{
-  for(let r=10;r<=100;r+=10)curve(t=>humidity(40*t,r)/50);
-  px=x/40;const omega=x>=0&&x<=40&&y>=0&&y<=100?humidity(x,y):NaN;
-  py=omega/50;label='Temperatura de bulbo seco · 0 a 40 °C';result=Number.isFinite(omega)?'ω = '+format.format(omega)+' g/kg de aire seco a 101,325 kPa':'Usa 0–40 °C y 0–100 % de humedad relativa.';
-  ctx.fillText('ω = 50',10,ty+5);ctx.fillText('0',42,ty+h);
- }
- ctx.fillText(label,lx,310);
- if(px>=0&&px<=1&&py>=0&&py<=1){ctx.fillStyle='#ffb455';ctx.beginPath();ctx.arc(X(px),Y(py),6,0,2*Math.PI);ctx.fill()}
- $('chart-value').textContent=result;
+import { friction, humidity, saturationPressure, humidityRatio, vaporPressure,
+  wetBulbHumidity, moistAirState, seaLevelPressure } from './calculos.mjs';
+
+const canvas = $('weekly-graph');
+const ctx = canvas.getContext('2d');
+const xInput = $('chart-x');
+const yInput = $('chart-y');
+const pressureInput = $('chart-pressure');
+const W = 900, H = 520;
+const bounds = { left:86, right:820, top:38, bottom:450 };
+const omegaTop = .075;
+const palette = { bg:'#091925',grid:'#203b50',axes:'#8ba9bf',text:'#d7ebfa',cyan:'#50e3d2',warm:'#ffbd75',
+  humidity:'#5a9ee6',wet:'#7ed8a2',volume:'#b59eed',highlight:'#f6c97e' };
+let kind = 'moody', synced = [], plot = null;
+const fmt = new Intl.NumberFormat('es-PE',{maximumFractionDigits:2});
+const lerp = (value, a, b, c, d) => c + (value-a)/(b-a)*(d-c);
+
+function label(text,x,y,color=palette.text,align='left') {
+  ctx.font = '13px system-ui, sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(text,x,y);
 }
-function selectChart(){const m=$('weekly-chart').value==='moody';$('chart-label-x').textContent=m?'Número de Reynolds':'Bulbo seco (°C)';$('chart-label-y').textContent=m?'Rugosidad relativa ε/D':'Humedad relativa (%)';$('chart-x').value=m?100000:25;$('chart-y').value=m?.001:50;drawChart()}
-$('weekly-chart').onchange=selectChart;$('chart-x').oninput=drawChart;$('chart-y').oninput=drawChart;selectChart();
+function line(x1,y1,x2,y2,color=palette.grid,width=1,dash=[]) {
+  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);
+  ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
+}
+function clip() {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
+  ctx.clip();
+}
+function drawCurve(a,b,fn,color,width=1.25,dash=[],labelText='') {
+  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);
+  let continuing=false,last=null;
+  for(let i=0;i<=220;i++){
+    const [x,y]=fn(a+(b-a)*i/220);
+    if(!Number.isFinite(x)||!Number.isFinite(y)) {continuing=false;continue;}
+    if(continuing)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+    continuing=true;
+    if(y>bounds.top+9&&y<bounds.bottom-9&&x<bounds.right-30)last=[x,y];
+  }
+  ctx.stroke();ctx.setLineDash([]);
+  if(labelText&&last)label(labelText,last[0]+3,last[1]-4,color);
+}
+function base() {
+  ctx.fillStyle=palette.bg;
+  ctx.fillRect(0,0,W,H);
+}
+function axis() {
+  ctx.strokeStyle=palette.axes;
+  ctx.lineWidth=1.1;
+  ctx.strokeRect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
+}
+function dot(x,y,title,color) {
+  ctx.beginPath();ctx.fillStyle=color;ctx.strokeStyle=palette.bg;ctx.lineWidth=2.5;
+  ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();ctx.stroke();
+  label(title,x+(x>bounds.right-30?-10:10),y-10,color,x>bounds.right-30?'right':'left');
+}
+function values(rows) {
+  const list=$('chart-properties');
+  list.replaceChildren(...rows.map(([term,value])=>{
+    const box=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=term;dd.textContent=value;box.append(dt,dd);return box;
+  }));
+}
+
+function drawMoody() {
+  plot=null;
+  const x = re=>lerp(Math.log10(re),3,8,bounds.left,bounds.right);
+  const y = f=>lerp(Math.log10(f),Math.log10(.008),Math.log10(.12),bounds.bottom,bounds.top);
+  base();
+  ctx.fillStyle='#4d3d32';ctx.fillRect(x(2300),bounds.top,x(4000)-x(2300),bounds.bottom-bounds.top);
+  for(let power=3;power<=8;power++){
+    const decade=10**power;
+    line(x(decade),bounds.top,x(decade),bounds.bottom,palette.axes);
+    label('10'+['³','⁴','⁵','⁶','⁷','⁸'][power-3],x(decade),bounds.bottom+20,palette.text,'center');
+    if(power<8)for(const digit of [2,3,4,5,6,7,8,9])line(x(digit*decade),bounds.top,x(digit*decade),bounds.bottom);
+  }
+  for(const f of [.008,.01,.015,.02,.03,.04,.06,.08,.1,.12]){
+    line(bounds.left,y(f),bounds.right,y(f));
+    label(fmt.format(f),bounds.left-9,y(f)+4,palette.text,'right');
+  }
+  label('Factor de fricción de Darcy',bounds.left,23);
+  label('Número de Reynolds · escala logarítmica',W/2,496,palette.text,'center');
+  label('Transición',x(3100),bounds.top+18,palette.highlight,'center');
+  const re=xInput.valueAsNumber, ratio=yInput.valueAsNumber;
+  const valid=re>0&&ratio>=0&&ratio<=.05;
+  const factor=valid?friction(re,ratio):NaN;
+  clip();
+  drawCurve(3,Math.log10(2300),ex=>[x(10**ex),y(64/(10**ex))],palette.wet,2);
+  for(const r of [0,.0001,.0005,.001,.002,.005,.01,.02,.03,.05]){
+    drawCurve(Math.log10(4000),8,ex=>[x(10**ex),y(friction(10**ex,r))],palette.humidity);
+    label(format.format(r),bounds.right-6,y(friction(1e8,r))-3,palette.humidity,'right');
+  }
+  if(valid)drawCurve(Math.log10(4000),8,ex=>[x(10**ex),y(friction(10**ex,ratio))],palette.warm,2.4);
+  if(Number.isFinite(factor)&&re>=1e3&&re<=1e8&&factor>=.008&&factor<=.12){
+    line(x(re),bounds.bottom,x(re),y(factor),palette.highlight,1,[5,5]);
+    line(bounds.left,y(factor),x(re),y(factor),palette.highlight,1,[5,5]);
+    dot(x(re),y(factor),'Punto',palette.warm);
+  }
+  ctx.restore();axis();
+  $('chart-value').textContent=!valid?'Ingresa Re positivo y una rugosidad relativa entre 0 y 0,05.'
+    :!Number.isFinite(factor)?'Zona de transición. El modelo deja el factor sin asignar.'
+    : re<1e3||re>1e8?'El Reynolds está fuera del intervalo visible de la carta. Se muestra el cálculo.'
+    :re<2300?'Régimen laminar. Lee la línea f = 64/Re.':'Régimen turbulento. La línea resaltada corresponde a la rugosidad ingresada.';
+  values(valid?[['Reynolds',format.format(re)],['ε/D',format.format(ratio)],['Factor de Darcy',Number.isFinite(factor)?format.format(factor):'—']]:[]);
+}
+
+function drawPsychrometric() {
+  const pressure=pressureInput.valueAsNumber;
+  const x=t=>lerp(t,0,60,bounds.left,bounds.right);
+  const y=w=>lerp(w,0,omegaTop,bounds.bottom,bounds.top);
+  base();axis();
+  plot=null;
+  if(!Number.isFinite(pressure)||pressure<70||pressure>110){
+    values([]);$('chart-value').textContent='Ingresa una presión absoluta de 70 a 110 kPa.';return;
+  }
+  const saturated=t=>humidityRatio(saturationPressure(t),pressure);
+  const inside=(t,w)=>w>=0&&w<=saturated(t)+1e-8&&w<=omegaTop ? [x(t),y(w)]:[NaN,NaN];
+  plot={ x,y,pressure };
+  for(let t=0;t<=60;t+=5){
+    line(x(t),bounds.top,x(t),bounds.bottom);
+    label(String(t),x(t),bounds.bottom+20,palette.text,'center');
+  }
+  for(let g=0;g<=75;g+=5){
+    line(bounds.left,y(g/1000),bounds.right,y(g/1000));
+    label(String(g),bounds.right+9,y(g/1000)+4);
+  }
+  label('Razón de humedad · g/kg aire seco',bounds.right,23,palette.text,'right');
+  label('Temperatura de bulbo seco · °C',W/2,497,palette.text,'center');
+  label(fmt.format(pressure)+' kPa',bounds.left,23,palette.cyan);
+  clip();
+  for(let rh=10;rh<=100;rh+=10){
+    const w=t=>humidity(t,rh,pressure)/1000, color=rh===100?palette.cyan:palette.humidity;
+    drawCurve(0,60,t=>inside(t,w(t)),color,rh===100?2.7:1.2,[],rh+' %');
+  }
+  if($('chart-layer-h').checked)for(let h=20;h<=220;h+=20){
+    drawCurve(0,60,t=>inside(t,(h-1.006*t)/(2501+1.86*t)),palette.warm,1.1,[5,4],String(h));
+  }
+  if($('chart-layer-wet').checked)for(let wet=0;wet<=45;wet+=5){
+    drawCurve(wet,60,t=>inside(t,wetBulbHumidity(t,wet,pressure)),palette.wet,1.05,[3,3],wet+' °C');
+  }
+  if($('chart-layer-v').checked){
+    for(let volume=.7;volume<=1.48;volume+=.05){
+      drawCurve(0,60,t=>inside(t,(volume*pressure/(.287042*(t+273.15))-1)/1.607858),palette.volume,1,[2,4],fmt.format(volume));
+    }
+  }
+  const chartPoints=synced.flatMap(p=>{
+    try { return [{...moistAirState(p.t,p.omega,pressure),label:p.label}]; } catch { return []; }
+  });
+  if(chartPoints.length===2){
+    const [a,b]=chartPoints;
+    line(x(a.t),y(a.omega),x(b.t),y(b.omega),palette.cyan,2.5,[8,4]);
+    const theta=Math.atan2(y(b.omega)-y(a.omega),x(b.t)-x(a.t)), mx=(x(a.t)+x(b.t))/2,my=(y(a.omega)+y(b.omega))/2;
+    for(const offset of [-.55,.55])line(mx-11*Math.cos(theta+offset),my-11*Math.sin(theta+offset),mx,my,palette.cyan,2.5);
+  }
+  for(const p of chartPoints)dot(x(p.t),y(p.omega),p.label,palette.cyan);
+  const t=xInput.valueAsNumber, rh=yInput.valueAsNumber;
+  const valid=t>=0&&t<=60&&rh>=0&&rh<=100;
+  if(valid){
+    const omega=humidity(t,rh,pressure)/1000;
+    const state=moistAirState(t,omega,pressure);
+    if(omega<=omegaTop){
+      line(bounds.left,y(omega),x(t),y(omega),palette.highlight,1,[4,4]);
+      line(x(t),y(omega),x(t),bounds.bottom,palette.highlight,1,[4,4]);
+      if(state.dew!==null&&state.dew>=0)dot(x(state.dew),y(omega),'Rocío',palette.cyan);
+      dot(x(t),y(omega),'Lectura',palette.warm);
+    }
+    $('chart-value').textContent=omega>omegaTop?'El estado está por encima de la escala de humedad visible. Las propiedades calculadas aparecen abajo.':
+      chartPoints.length===2?'A → B muestra el cambio del aire en el ejercicio. El punto dorado es tu lectura independiente.':
+        'Proyecta el punto al eje horizontal para leer el bulbo seco y al eje derecho para leer la razón de humedad.';
+    values([['Humedad relativa',fmt.format(state.relative)+' %'],['Razón de humedad',fmt.format(omega*1000)+' g/kg aire seco'],
+      ['Entalpía',fmt.format(state.h)+' kJ/kg aire seco'],['Bulbo húmedo',fmt.format(state.wet)+' °C'],
+      ['Punto de rocío',state.dew===null?'—':fmt.format(state.dew)+' °C'],['Volumen específico',format.format(state.v)+' m³/kg aire seco'],
+      ...chartPoints.map(p=>['Estado '+p.label,fmt.format(p.t)+' °C · '+fmt.format(p.omega*1000)+' g/kg · '+fmt.format(p.relative)+' % HR'])]);
+  }else{
+    $('chart-value').textContent='Usa una temperatura de 0 a 60 °C y una humedad relativa de 0 a 100 %.';
+    values([]);
+  }
+  ctx.restore();axis();
+}
+
+function redraw(){
+  if(!ctx)return;
+  if(kind==='moody')drawMoody();else drawPsychrometric();
+}
+
+export function setChartCase(mode,{ point, airChart } = {}) {
+  if(!mode)return;
+  kind=mode;
+  const moody=mode==='moody';
+  $('chart-air-controls').hidden=moody;
+  $('chart-label-x').textContent=moody?'Número de Reynolds':'Bulbo seco (°C)';
+  $('chart-label-y').textContent=moody?'Rugosidad relativa ε/D':'Humedad relativa (%)';
+  xInput.min = moody ? '1' : '0';
+  yInput.min = '0';
+  yInput.max = moody ? '.05' : '100';
+  if(moody)xInput.removeAttribute('max');else xInput.max='60';
+  if(moody){
+    synced=[];
+    const [x,y]=point ?? [100000,.001];
+    xInput.value=x;
+    yInput.value=y;
+  }else{
+    const pressure=airChart?.pressure??seaLevelPressure;
+    synced=airChart?.points??[];
+    pressureInput.value=pressure;
+    const first=synced[0];
+    xInput.value=first?.t??25;
+    yInput.value=first?Math.min(100, vaporPressure(first.omega,pressure)/saturationPressure(first.t)*100):50;
+  }
+  redraw();
+}
+
+[xInput,yInput,pressureInput,$('chart-layer-h'),$('chart-layer-wet'),$('chart-layer-v')].forEach(node=>node.addEventListener('input',redraw));
+pressureInput.addEventListener('input',()=>{
+  // The learner can inspect a new chart pressure independently of the exercise points.
+  synced=[];
+  redraw();
+});
+canvas.addEventListener('click',event=>{
+  if(!plot||kind!=='air')return;
+  const rect=canvas.getBoundingClientRect(), px=(event.clientX-rect.left)*W/rect.width, py=(event.clientY-rect.top)*H/rect.height;
+  if(px<bounds.left||px>bounds.right||py<bounds.top||py>bounds.bottom)return;
+  const t=lerp(px,bounds.left,bounds.right,0,60), omega=lerp(py,bounds.bottom,bounds.top,0,omegaTop);
+  const rh=vaporPressure(omega,plot.pressure)/saturationPressure(t)*100;
+  if(rh>100.05){
+    $('chart-value').textContent='Ese punto queda sobre la curva de saturación. Selecciona un punto por debajo de ella.';
+    return;
+  }
+  xInput.value=t.toFixed(2);
+  yInput.value=Math.min(100,rh).toFixed(2);
+  redraw();
+});
