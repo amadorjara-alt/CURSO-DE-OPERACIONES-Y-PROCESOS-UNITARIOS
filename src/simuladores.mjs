@@ -648,12 +648,15 @@ const waterEvaporation={
 };
 
 function binaryCase(name,type,defaultValues,first,second){
-  const filtration=type==='filterpress',distillation=type==='distillation';
+  const filtration=['filterpress','rotary-filter'].includes(type),distillation=type==='distillation';
   return {
     name,type,brief:filtration?'Separa una suspensión en torta húmeda y filtrado.':
-      distillation?'Una columna separa una alimentación binaria en destilado y fondos.':'Reparte una alimentación entre dos corrientes con composiciones conocidas.',
+      distillation?'Una columna separa una alimentación binaria en destilado y fondos.':
+      type==='settler'?'Una suspensión se separa por sedimentación en lodo y líquido clarificado.':
+      type==='centrifuge'?'Una suspensión se separa por acción centrífuga en concentrado y líquido clarificado.':'Reparte una alimentación entre dos corrientes con composiciones conocidas.',
     instructions:[filtration?'Identifica el medio filtrante y sigue por separado la torta y el líquido.':
-      distillation?'Localiza la entrada central, el destilado superior y la corriente de fondos.':'Sigue la alimentación hasta el divisor y ubica ambas salidas.',
+      distillation?'Localiza la entrada central, el destilado superior y la corriente de fondos.':
+      ['settler','centrifuge'].includes(type)?'Ubica la alimentación y sigue por separado las corrientes de concentrado y líquido clarificado.':'Sigue la alimentación hasta el divisor y ubica ambas salidas.',
       'Plantea el balance global y el balance de un componente. Sustituye las fracciones másicas y despeja los caudales.'],
     inputs:[positive('Alimentación','kg/h',defaultValues[0]),percent('Componente en la alimentación',defaultValues[1]),
       percent('Componente en '+first.toLowerCase(),defaultValues[2]),percent('Componente en '+second.toLowerCase(),defaultValues[3])],
@@ -746,7 +749,10 @@ export const scenarios = lessons.map((lesson, index) => {
     11: [coolingAir,batchDryer],
     12: [absorptionCase, crystalCase(false), crystalCase(true),lessons[6],
       binaryCase('Columna de destilación','distillation',[1000,35,90,10],'Destilado','Fondos'),
-      binaryCase('Filtro prensa','filterpress',[300,10,35,.5],'Torta','Filtrado')]
+      binaryCase('Filtro prensa','filterpress',[300,10,35,.5],'Torta','Filtrado'),
+      binaryCase('Filtro rotatorio al vacío','rotary-filter',[300,10,35,.5],'Torta','Filtrado'),
+      binaryCase('Espesador por sedimentación','settler',[400,12,40,1],'Lodo','Clarificado'),
+      binaryCase('Centrífuga de separación','centrifuge',[400,12,40,1],'Concentrado','Clarificado')]
   }[index];
   return alternatives ? { ...lesson, cases: [lesson, ...alternatives] } : lesson;
 });

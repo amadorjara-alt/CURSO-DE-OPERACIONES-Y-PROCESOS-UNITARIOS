@@ -405,6 +405,30 @@ function machineBody(group, kind) {
       for (let i = 0; i < 7; i++) box(group, [.055, .04, .83], metal, -.63 + .21*i, 1.21, 0);
       box(group, [1.2, .55, .88], accent, 0, .48, 0);
       break;
+    case 'rotary-filter':
+      box(group,[2.05,.45,1.05],0x788f98,0,.42,0);
+      cylinder(group,.58,1.60,steel,[0,1.10,0],'x');
+      for(const x of [-.75,-.38,0,.38,.75]) ring(group,.59,.025,x,1.10,0,'x',dark);
+      for(const x of [-.85,.85]) box(group,[.12,.80,.75],dark,x,.48,0);
+      box(group,[1.6,.08,.16],0xd4d7d4,0,1.57,.42);
+      cylinder(group,.15,.45,dark,[1.13,1.10,0],'x');
+      break;
+    case 'settler':
+      cylinder(group,.88,.62,steel,[0,.86,0]);
+      cylinder(group,.89,.06,dark,[0,1.19,0]);
+      cylinder(group,.055,.94,steel,[0,1.50,0]);
+      box(group,[1.5,.05,.05],dark,0,1.20,0);
+      for(const x of [-.6,.6]) for(const z of [-.35,.35]) box(group,[.10,.53,.10],dark,x,.30,z);
+      cylinder(group,.13,.38,steel,[0,.42,0]);
+      break;
+    case 'centrifuge':
+      box(group,[1.75,.78,.94],0xa7b5b8,0,.48,0);
+      cylinder(group,.44,1.25,steel,[0,1.20,0],'x');
+      for(const x of [-.62,.62]) ring(group,.45,.04,x,1.20,0,'x',dark);
+      box(group,[.85,.12,.30],steel,0,1.70,0);
+      cylinder(group,.13,.48,dark,[1.00,1.20,0],'x');
+      for(const x of [-.66,.66]) box(group,[.16,.15,.90],dark,x,.10,0);
+      break;
     case 'mill':
       // Molino referencial de gabinete y cámara frontal, inspirado en la imagen.
       box(group, [1.28, 1.14, .92], 0xc8cece, 0, .66, 0);
@@ -599,6 +623,20 @@ function rebuild(activity) {
       const vapor = [[0,1.95,0],[0,2.65,0],[2,2.65,0]];
       auxiliary.push(vapor);
       line(model,vapor,hot);
+      // Circuito referencial inspirado en un cristalizador evaporativo con recirculación.
+      const pump = device('Bomba de recirculación', 'Hace circular la suspensión por el circuito externo. El montaje es esquemático.', -2.25,-1.7);
+      machine(pump,'pump');
+      pump.scale.setScalar(.52);
+      const heater = device('Calentador de recirculación', 'Aporta calor al licor circulante; el vapor de servicio se condensa en el intercambiador.', .1,-1.7);
+      machine(heater,'exchanger');
+      heater.scale.setScalar(.48);
+      const condenser = device('Condensador de vapor', 'Representación referencial: el vapor retirado puede condensarse mediante agua de enfriamiento.', 2.3,1.55);
+      machine(condenser,'exchanger');
+      condenser.scale.setScalar(.46);
+      const loop = [[0,.45,-.45],[-1.15,.45,-1.7],[-2.25,.45,-1.7],[.1,.45,-1.7],[1.4,.45,-1.7],[.65,1.18,-.45]];
+      auxiliary.push(loop); line(model,loop,cold,.055);
+      const vapourToCondenser = [[2,2.65,0],[2.3,2.65,1.55],[2.3,.9,1.55]];
+      auxiliary.push(vapourToCondenser); line(model,vapourToCondenser,hot,.055);
     }
   } else if (activity.type === 'compressor-multi') {
     const stage1=device('Etapa 1','Eleva inicialmente la presión del aire.',-2.5),
@@ -610,11 +648,14 @@ function rebuild(activity) {
     route=[[-4,.91,0],[-2.5,.91,0],[0,.91,0],[2.5,.91,0],[4,.91,0]];
     line(model,route.slice(0,3),hot);
     line(model,route.slice(2),cold);
-  } else if (['water-boiler','traydryer','filterpress','distillation','splitter','reactor-combustion','wall'].includes(activity.type)) {
+  } else if (['water-boiler','traydryer','filterpress','rotary-filter','settler','centrifuge','distillation','splitter','reactor-combustion','wall'].includes(activity.type)) {
     const kinds={
       'water-boiler':['Tanque de vaporización','evaporator','El calentamiento sensible precede a la formación de vapor.'],
       traydryer:['Secador de bandejas','traydryer','El aire cruza las bandejas y transporta la humedad retirando agua del sólido.'],
       filterpress:['Filtro prensa','filterpress','Las placas soportan el medio filtrante y retienen la torta.'],
+      'rotary-filter':['Filtro rotatorio al vacío','rotary-filter','El tambor gira parcialmente sumergido; el vacío retiene sólidos y extrae el filtrado.'],
+      settler:['Espesador por sedimentación','settler','Las partículas sedimentan por gravedad y se extraen como lodo; el líquido clarificado sale por la parte superior.'],
+      centrifuge:['Centrífuga de separación','centrifuge','La rotación acelera la separación de fases de distinta densidad; el esquema representa una separación continua.'],
       distillation:['Columna de destilación','column','El producto superior y el de fondos tienen composiciones diferentes.'],
       splitter:['Separador de corrientes','column','La alimentación se distribuye entre dos salidas.'],
       'reactor-combustion':['Reactor','reactor','Reaccionan metano y oxígeno. El nitrógeno acompaña la corriente.'],
@@ -624,7 +665,7 @@ function rebuild(activity) {
     machine(device(name,detail),kind);
     route=[[-3.45,1.02,0],[0,1.02,0],[3.45,1.02,0]];
     line(model,route,activity.type==='wall'?hot:cold);
-    if(['filterpress','distillation','splitter','water-boiler','traydryer'].includes(activity.type)){
+    if(['filterpress','rotary-filter','settler','centrifuge','distillation','splitter','water-boiler','traydryer'].includes(activity.type)){
       const vertical=activity.type==='filterpress'? .46 : activity.type==='distillation'?2.54:1.8;
       const branch=[[0,1.02,0],[0,vertical,.0],[0,vertical,1.25],[2.8,vertical,1.25]];
       auxiliary.push(branch);line(model,branch,accent);
@@ -674,6 +715,9 @@ function rebuild(activity) {
       'water-boiler':'Agua → tanque → salida de vapor',
       traydryer:'Sólido húmedo y aire → bandejas → producto seco y aire húmedo',
       filterpress:'Suspensión → medio filtrante → torta y filtrado',
+      'rotary-filter':'Suspensión → tambor filtrante → torta y filtrado',
+      settler:'Suspensión → espesador → lodo y clarificado',
+      centrifuge:'Suspensión → centrífuga → concentrado y clarificado',
       distillation:'Alimentación → columna → destilado y fondos',
       splitter:'Alimentación → separador → producto y residuo',
       'reactor-combustion':'Metano y aire → reactor → gases',
