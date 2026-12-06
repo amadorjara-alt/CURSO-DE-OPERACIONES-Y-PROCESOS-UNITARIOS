@@ -70,7 +70,7 @@
 .book-list a{text-decoration:underline;text-underline-offset:3px}
 
 header .brand{letter-spacing:.05em;white-space:nowrap}
-.brand-mark{display:flex;align-items:center;background:#fff4dd;border-radius:8px;padding:5px 8px}
+.brand-mark{display:flex;align-items:center;background:#bd0029;border-radius:8px;padding:3px 6px}
 .brand-mark img{width:clamp(140px,18vw,232px);height:auto;display:block}
 @media(max-width:780px){header .brand{flex-wrap:wrap;gap:10px}.brand-mark img{width:clamp(135px,36vw,208px)}}
 

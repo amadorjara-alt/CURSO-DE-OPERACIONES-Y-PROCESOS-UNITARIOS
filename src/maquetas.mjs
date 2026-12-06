@@ -660,7 +660,23 @@ function rebuild(activity) {
       (activity.type==='chiller'?[...names,names[0]].join(' → '):names.join(' → '));
     $('flow-legend').textContent='Flujo: '+sequence.replace(/\.$/,'')+'. Pulsa Iniciar flujo para ver la dirección de las corrientes.';
   }
-  flow = Array.from({ length: 6 }, () => object(model, new T.SphereGeometry(.095, 10, 10), 0xeffffb));
+  // Señales esquemáticas: no representan partículas a escala.
+  const solids = new Set(['quinoa','traydryer','filterpress','crystal-evap','crystal-cool']);
+  const gases = new Set(['compressor-multi','reactor-combustion','water-boiler']);
+  flow = Array.from({length:12}, (_, i) => {
+    const secondary = auxiliary.length && i % (auxiliary.length + 1) !== 0;
+    const granular = solids.has(activity.type) && !secondary;
+    const gaseous = gases.has(activity.type) || (activity.type === 'traydryer' && secondary) || (activity.type === 'absorber' && !secondary);
+    const geometry = granular ? new T.IcosahedronGeometry(.045 + (i % 3)*.008,0) : new T.CapsuleGeometry(gaseous ? .018 : .027, gaseous ? .22 : .13,4,8);
+    const color = granular ? (activity.type === 'quinoa' ? 0xdcc494 : 0xd8d5c0) : gaseous ? 0xb7d9ed : (secondary ? 0x8bd8cb : 0x83c9ee);
+    const marker = object(model, geometry, color);
+    marker.castShadow = false;
+    marker.material.metalness = 0;
+    marker.material.roughness = granular ? .85 : .3;
+    marker.material.transparent = !granular;
+    marker.material.opacity = gaseous ? .48 : granular ? 1 : .72;
+    return marker;
+  });
   selector.replaceChildren(...parts.map(({ name }, i) => new Option(name, i)));
   phase = 0;
   moveFlow();
@@ -675,6 +691,8 @@ function moveFlow() {
     const start = track[Math.floor(p)], end = track[Math.floor(p) + 1];
     particle.position.fromArray(start).lerp(new T.Vector3(...end), p % 1);
     particle.position.y += .13;
+    const direction = new T.Vector3(...end).sub(new T.Vector3(...start));
+    if (direction.lengthSq() > .000001) particle.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), direction.normalize());
   });
 }
 
