@@ -73,3 +73,19 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 .brand-mark{display:flex;align-items:center;background:#fff4dd;border-radius:8px;padding:5px 8px}
 .brand-mark img{width:clamp(140px,18vw,232px);height:auto;display:block}
 @media(max-width:780px){header .brand{flex-wrap:wrap;gap:10px}.brand-mark img{width:clamp(135px,36vw,208px)}}
+
+.prompt-panel{margin-top:16px;border-left:3px solid #43d9c7}
+.prompt-panel p:last-child{margin-bottom:0}
+.simulation-help{font-size:14px;color:#b5e1e7}
+#weekly-fields{display:block}
+.case-table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+.case-table caption{text-align:left;font-weight:700;color:#9be9e0;margin-bottom:7px}
+.case-table th,.case-table td{padding:7px 6px;border-bottom:1px solid #34526a;vertical-align:middle}
+.case-table thead{background:#091521;color:#a7c5da}
+.case-table th:first-child label{color:#e2eff9}
+.case-table td:last-child input{margin:0;min-width:70px;max-width:120px;padding:7px}
+.scroll-table{overflow-x:auto}
+#weekly-balance-graphic{display:block;width:100%;background:#091521;border-radius:8px;margin-bottom:10px}
+#weekly-balance-graphic text{fill:#e8f5fb;font:700 17px system-ui,sans-serif}
+#weekly-balance-graphic .port-key{fill:#79eee1;font-weight:800}
+#weekly-balance-graphic .port-subtitle{fill:#bdd7e4;font:14px system-ui,sans-serif}

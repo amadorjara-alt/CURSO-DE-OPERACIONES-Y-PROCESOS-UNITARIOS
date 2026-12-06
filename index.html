@@ -31,22 +31,35 @@
       </div>
       <div id="intro-diagram" class="intro-diagram"></div>
     </section>
+    <section class="panel prompt-panel" aria-labelledby="weekly-problem-title">
+      <h3 id="weekly-problem-title">Enunciado</h3><p id="weekly-problem"></p>
+      <p id="weekly-experiment" class="muted"></p>
+    </section>
     <div class="work">
       <div>
         <div class="panel">
           <div class="sectionhead"><h3 id="weekly-name"></h3><button id="weekly-run" aria-pressed="false">Iniciar flujo</button></div>
-          <p class="muted">Arrastra para girar y usa la rueda o pellizca para acercarte. La animación muestra el recorrido de forma cualitativa.</p>
+          <p class="muted">Arrastra para girar y usa la rueda o pellizca para acercarte.</p>
+          <p id="weekly-controls" class="simulation-help"></p>
           <div id="weekly-view"><p>Cargando la maqueta 3D…</p></div>
           <label for="weekly-equipment">Inspeccionar equipo</label><select id="weekly-equipment"></select><p id="weekly-detail"></p>
         </div>
         <div class="panel" id="weekly-balance-panel">
           <h3>Diagrama del balance</h3>
           <ol id="weekly-route" class="stream-route" aria-label="Corrientes y resultados del proceso"></ol>
+          <div id="weekly-balance-detail" hidden>
+            <svg id="weekly-balance-graphic" viewBox="0 0 760 284" role="img" aria-label="Diagrama de corrientes con equipos y flechas"></svg>
+            <div class="scroll-table"><table class="case-table"><thead><tr><th scope="col">Corriente</th><th scope="col">Descripción</th><th scope="col">Resultado</th></tr></thead><tbody id="weekly-port-table"></tbody></table></div>
+          </div>
         </div>
       </div>
       <div class="panel">
         <div class="sectionhead"><h3>Variables y resultados</h3><button id="weekly-reset">Restablecer</button></div>
-        <form id="weekly-fields"></form>
+        <form id="weekly-fields"><div class="scroll-table"><table class="case-table">
+          <caption>Datos del ejercicio · editables</caption>
+          <thead><tr><th scope="col">Variable</th><th scope="col">Unidad</th><th scope="col">Valor</th></tr></thead>
+          <tbody id="weekly-input-rows"></tbody>
+        </table></div></form>
         <div id="weekly-result" role="status" aria-live="polite"></div>
         <h3>Fórmula</h3><p id="weekly-formula" class="formula"></p>
         <h3>Cómo se resuelve</h3><ol id="weekly-steps"></ol>

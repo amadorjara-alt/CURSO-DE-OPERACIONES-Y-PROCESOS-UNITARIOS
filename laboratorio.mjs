@@ -1,5 +1,5 @@
 import { byId as $, format } from './src/dom.mjs';
-import { lessons } from './src/simuladores.mjs';
+import { scenarios as lessons } from './src/simuladores.mjs';
 import './src/cartas.mjs';
 
 const tabs = $('weekly-tabs');
@@ -18,6 +18,105 @@ const item = (tag, text) => {
   return element;
 };
 
+
+
+const howTo = {
+  quinoa: ['Inspecciona la limpieza, el acondicionamiento, el secado y la molienda en ese orden.', 'Sigue el caudal después de cada operación y calcula el rendimiento global.'],
+  exchanger: ['Selecciona el intercambiador e identifica las dos corrientes que intercambian calor.', 'Aplica el balance de energía indicado y compara la demanda o carga resultante.'],
+  boiler: ['Sigue el combustible que entra a la caldera y localiza la salida de calor útil.', 'Calcula la potencia del combustible, la potencia útil y las pérdidas.'],
+  humidifier: ['Identifica la cámara de aire húmedo. Cambia el bulbo seco y la humedad relativa y observa el punto en la carta.', 'Calcula la razón de humedad y la entalpía del aire.'],
+  mixer: ['Localiza las dos alimentaciones y la salida del mezclador.', 'Cierra los balances de masa total y de soluto para obtener la concentración de salida.'],
+  bypass: ['Identifica el divisor antes del tratamiento. Sigue la derivación hasta el mezclador de producto.', 'Calcula el caudal que se desvía, la cantidad de soluto retirado y la concentración final.'],
+  reactor: ['Identifica dónde entran los reactivos y dónde sale la mezcla reaccionada.', 'Determina el limitante y calcula el avance y las tres corrientes molares.'],
+  heater: ['Identifica la entrada de agua, el calentador y la salida caliente.', 'Calcula el calor sensible y la potencia de entrada.'],
+  evaporator: ['Sigue la solución hasta el evaporador e identifica la salida de vapor y la de concentrado.', 'Conserva los sólidos y calcula el vapor y la carga térmica latente.'],
+  recycle: ['Inspecciona el mezclador, el proceso y el separador. Sigue por la tubería superior el retorno al mezclador.', 'Calcula el caudal interno y verifica el balance de toda la planta.'],
+  purge: ['Sigue el rechazo del separador. Identifica el punto donde se retira la purga y el resto retorna.', 'Calcula la purga y el retorno. Comprueba que la alimentación sea igual a producto más purga.'],
+  pipe: ['Localiza las dos tomas de presión en el tramo de tubería. Prueba otra velocidad o rugosidad.', 'Calcula Reynolds y la pérdida de presión. Usa Moody si el régimen permite determinar el factor de Darcy.'],
+  pump: ['Inspecciona la carcasa de la bomba, la succión y la descarga. Aumenta el caudal y mira el resultado de potencia.', 'Calcula la potencia hidráulica, la de eje y el mínimo para dimensionar el motor.'],
+  fan: ['Identifica el rodete, la entrada y el conducto de descarga.', 'Suma la presión estática y dinámica y calcula la potencia que toma el ventilador.'],
+  screw: ['Inspecciona los rotores del compresor. Cambia la relación entre presiones absolutas.', 'Calcula la potencia transferida al gas y la requerida en el eje.'],
+  dryer: ['Sigue el aire a través del secador e identifica dónde recoge humedad del producto.', 'Calcula el agua retirada del sólido y estima la carga latente.'],
+  column: ['Observa dónde entra la alimentación y por dónde salen producto y residuo.', 'Aplica recuperación y pureza para cerrar el balance de soluto.'],
+  absorber: ['Identifica la entrada del solvente arriba y la del gas abajo. Sigue ambas corrientes en contracorriente.', 'Calcula el soluto capturado y cierra los balances del gas y del líquido.'],
+  'crystal-cool': ['Inspecciona el cristalizador y las salidas de licor madre y cristales.', 'Cierra el balance total y el de soluto con la concentración de saturación.'],
+  'crystal-evap': ['Sigue la salida de vapor superior y las salidas inferiores de licor y cristales.', 'Incluye el solvente evaporado en el balance total y resuelve la masa de cristales.'],
+  chiller: ['Recorre evaporador, compresor, condensador y válvula. Relaciona cada equipo con un tramo en el diagrama p–h.', 'Calcula la capacidad frigorífica, el trabajo de compresión y el COP.']
+};
+
+const topology = {
+  bypass: {
+    nodes: [['Divisor',150,127,108],['Tratamiento',326,127,126],['Mezclador',540,127,120]],
+    links: [['F','M16 153H150',57,138],['D','M204 127V49H600V127',372,37],['T','M258 153H326',278,138],
+      ['M','M452 153H540',487,138],['W','M389 178V257',403,235],['P','M660 153H744',706,138]]
+  },
+  recycle: {
+    nodes: [['Mezclador',120,135,114],['Proceso',307,135,120],['Separador',512,135,120]],
+    links: [['F','M16 160H120',49,146],['T','M234 160H307',252,146],['','M427 160H512',0,0],
+      ['P','M632 160H744',680,146],['R','M572 135V50H177V135',359,38]]
+  },
+  purge: {
+    nodes: [['Mezclador',120,135,114],['Proceso',307,135,120],['Separador',512,135,120]],
+    links: [['F','M16 160H120',49,146],['T','M234 160H307',251,146],['','M427 160H512',0,0],
+      ['P','M632 160H744',678,146],['G','M572 135V52',585,102],['V','M572 52H743',660,38],
+      ['R','M572 52H177V135',345,38]], junction: [572,52]
+  },
+  absorption: {
+    nodes: [['Absorbedor',311,85,138,137]],
+    links: [['L₁','M113 106H311',164,88],['G₂','M113 199H311',164,182],
+      ['G₃','M380 85V37H666',534,23],['L₄','M380 222V264H666',534,250]],
+    inner: [['↓ L',344,139],['G ↑',387,176]]
+  },
+  'crystal-cool': {
+    nodes: [['Cristalizador',273,102,211,92,'Enfriamiento']],
+    links: [['A','M16 144H273',124,128],['M','M484 144H735',597,128],['C','M378 194V266',393,246]]
+  },
+  'crystal-evap': {
+    nodes: [['Cristalizador',273,102,211,92,'Evaporación']],
+    links: [['A','M16 144H273',124,128],['M','M484 144H735',597,128],['C','M378 194V266',393,246],
+      ['E','M378 102V42H642',488,28]]
+  }
+};
+
+function renderBalanceSheet(info) {
+  const frame = $('weekly-balance-graphic');
+  const table = $('weekly-port-table');
+  frame.replaceChildren();
+  table.replaceChildren();
+  $('weekly-balance-detail').hidden = !info;
+  $('weekly-route').hidden = !!info;
+  if (!info) return;
+  const diagram = topology[info.topology];
+  const ns = 'http://www.w3.org/2000/svg';
+  const add = (tag, attributes, label, parent = frame) => {
+    const child = document.createElementNS(ns, tag);
+    Object.entries(attributes).forEach(([key,value]) => child.setAttribute(key,value));
+    if (label) child.textContent = label;
+    parent.append(child);
+    return child;
+  };
+  add('title',{},'Diagrama de '+activity.name);
+  const defs = add('defs',{});
+  const marker = add('marker',{id:'balance-arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto'},null,defs);
+  add('path',{d:'M0 0L10 5L0 10Z',fill:'#73c9ec'},null,marker);
+  for (const [key,path,x,y] of diagram.links) {
+    add('path',{d:path,stroke:'#73c9ec','stroke-width':2.5,fill:'none','marker-end':'url(#balance-arrow)'});
+    if (key) add('text',{x,y,class:'port-key'},key);
+  }
+  for (const [title,x,y,w,height=50,subtitle=''] of diagram.nodes) {
+    add('rect',{x,y,width:w,height,rx:8,fill:'#102d3d',stroke:'#53869c','stroke-width':1.5});
+    add('text',{x:x+w/2,y:height===50?y+31:y+29,'text-anchor':'middle'},title);
+    if (subtitle) add('text',{x:x+w/2,y:y+55,'text-anchor':'middle',class:'port-subtitle'},subtitle);
+  }
+  if (diagram.junction) add('circle',{cx:diagram.junction[0],cy:diagram.junction[1],r:5,fill:'#73c9ec'});
+  for(const [label,x,y] of diagram.inner||[])add('text',{x,y,class:'port-subtitle'},label);
+  for (const { key, label, value, unit } of info.streams) {
+    const row = item('tr'), keyCell = item('th',key);
+    keyCell.scope = 'row';
+    row.append(keyCell,item('td',label),item('td',format.format(value)+' '+unit));
+    table.append(row);
+  }
+}
 
 const guideStages = [
   ['Limpieza y selección', 'Operación mecánica', 'Separa impurezas y clasifica el grano.', 'Impurezas retiradas'],
@@ -327,6 +426,7 @@ function calculate() {
   }));
   $('weekly-steps').replaceChildren(...solution.steps.map(step => item('li', step)));
   renderRoute(solution.streams);
+  renderBalanceSheet(solution.balance);
   refreshGuide(solution);
   renderCycle(solution.cycle);
   selectChart(activity.chart, solution.chartPoint ?? (current === 2 ? values : undefined));
@@ -339,6 +439,7 @@ function error(message) {
   result.textContent = message;
   $('weekly-steps').replaceChildren();
   renderRoute();
+  renderBalanceSheet(null);
   renderCycle(null);
   refreshGuide(null);
 }
@@ -367,6 +468,10 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('weekly-title').textContent = lesson.topic;
   $('weekly-name').textContent = activity.name;
   $('weekly-brief').textContent = activity.brief;
+  const [walkthrough, goal] = howTo[activity.type] ?? ['Inspecciona el equipo principal y sus corrientes.','Calcula los resultados del balance con los datos indicados.'];
+  $('weekly-problem').textContent = activity.brief + ' ' + goal + ' Usa como punto de partida los valores de la tabla.';
+  $('weekly-controls').textContent = 'Pulsa Iniciar flujo, gira la maqueta y selecciona una unidad para inspeccionarla. ' + walkthrough;
+  $('weekly-experiment').textContent = 'Cambia una entrada a la vez, sigue el diagrama y compara con el caso inicial usando Restablecer.';
   $('weekly-formula').textContent = activity.formula;
   $('weekly-note').textContent = activity.source || (activity.provisional
     ? 'Práctica provisional. La sesión oficial de Semana 1 está pendiente de cotejo.'
@@ -374,19 +479,25 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('weekly-check').textContent = activity.check;
   const initial = saved.get(index+':'+mode);
   inputs = activity.inputs.map((spec, i) => {
-    const label = item('label');
-    label.append(item('span', spec.label+' ('+spec.unit+')'));
     const input = item('input');
+    input.id = 'weekly-data-'+i;
     input.type = 'number';
     input.step = spec.step;
     input.min = spec.min;
     if (Number.isFinite(spec.max)) input.max = spec.max;
     input.value = initial?.[i] ?? spec.value;
     input.addEventListener('input', calculate);
-    label.append(input);
     return input;
   });
-  fields.replaceChildren(...inputs.map(input => input.parentElement));
+  $('weekly-input-rows').replaceChildren(...inputs.map((input, i) => {
+    const spec = activity.inputs[i], row = item('tr'), title = item('th'), label = item('label', spec.label), unit = item('td',spec.unit), value = item('td');
+    title.scope = 'row';
+    label.htmlFor = input.id;
+    title.append(label);
+    value.append(input);
+    row.append(title, unit, value);
+    return row;
+  }));
   plant?.updatePlant(activity);
   calculate();
   if (focus) buttons.get(index).focus();

@@ -7,7 +7,7 @@ const selector = $('weekly-equipment');
 const button = $('weekly-run');
 const metal = 0x889caf, dark = 0x24384d, accent = 0x43d9c7, hot = 0xf3a35c, cold = 0x68aaff;
 const parts = [];
-let renderer, scene, camera, controls, model, flow = [], route = [], running = false, phase = 0, last = 0, motion = 1;
+let renderer, scene, camera, controls, model, flow = [], route = [], auxiliary = [], running = false, phase = 0, last = 0, motion = 1;
 let currentKey = '';
 
 function object(parent, geometry, color, x = 0, y = 0, z = 0) {
@@ -206,6 +206,7 @@ function clearModel() {
   });
   parts.length = 0;
   flow = [];
+  auxiliary = [];
 }
 
 function rebuild(activity) {
@@ -224,6 +225,52 @@ function rebuild(activity) {
     line(model, route.slice(0, 2), cold);
     line(model, route.slice(1, 4), hot);
     line(model, route.slice(3), cold);
+  } else if (['bypass','recycle','purge'].includes(activity.type)) {
+    const isBypass = activity.type === 'bypass';
+    const first = device(isBypass ? 'Divisor' : 'Mezclador', isBypass ? 'Divide la alimentación entre la rama tratada y la derivación.' : 'Suma alimentación fresca y recirculación.', -2.55);
+    const center = device(isBypass ? 'Tratamiento' : 'Proceso', isBypass ? 'Aquí se retira una parte del soluto de la rama tratada.' : 'Recibe la corriente total del mezclador.');
+    const lastPart = device(isBypass ? 'Mezclador de producto' : 'Separador', isBypass ? 'Recombina el flujo tratado con la derivación.' : 'Entrega producto y una corriente de rechazo.', 2.55);
+    [first, lastPart].forEach(group => vessel(group, .43, .96, metal));
+    vessel(center, .7, 1.33, accent);
+    route = [[-4,.91,0],[-2.55,.91,0],[0,.91,0],[2.55,.91,0],[4,.91,0]];
+    line(model,route,cold);
+    const loop = [[-2.55,.91,0],[-2.55,1.55,-1.75],[2.55,1.55,-1.75],[2.55,.91,0]];
+    auxiliary.push(isBypass ? loop : loop.slice().reverse());
+    line(model,loop,accent);
+    if (activity.type === 'purge') {
+      const branch = [[2.55,1.55,-1.75],[3.65,1.55,-1.75],[3.65,.92,-2.2]];
+      line(model,branch,hot);
+      auxiliary.push(branch);
+      const valve = device('Válvula de purga','Descarga una fracción del rechazo antes de que el resto recircule.',3.65,-2.2);
+      machine(valve,'valve');
+    }
+    if (isBypass) {
+      const branch = [[0,.91,0],[0,.91,1.29],[0,.52,1.7]];
+      line(model,branch,hot); auxiliary.push(branch);
+    }
+  } else if (activity.type === 'absorber') {
+    const column = device('Columna de absorción','El soluto pasa del gas ascendente al solvente líquido descendente.');
+    machine(column,'column');
+    route = [[-3.55,.85,.25],[0,.85,.25],[0,2.9,.25],[3.55,2.9,.25]];
+    const liquid = [[-3.55,2.5,-.25],[0,2.5,-.25],[0,.53,-.25],[3.55,.53,-.25]];
+    line(model,route,hot);
+    line(model,liquid,cold);
+    auxiliary.push(liquid);
+  } else if (activity.type.startsWith('crystal-')) {
+    const thermal = activity.type === 'crystal-evap' ? 'Evapora solvente para promover la cristalización.' : 'Enfría la solución para reducir la solubilidad.';
+    const tank = device('Cristalizador',thermal);
+    vessel(tank,.76,1.5,metal);
+    coil(tank,activity.type === 'crystal-evap' ? hot : cold,.83);
+    route = [[-3.6,1.18,0],[0,1.18,0],[3.6,1.18,0]];
+    line(model,route,cold);
+    const crystal = [[0,.52,0],[0,.52,1.6],[1.35,.52,1.6]];
+    auxiliary.push(crystal);
+    line(model,crystal,accent);
+    if (activity.type === 'crystal-evap') {
+      const vapor = [[0,1.95,0],[0,2.65,0],[2,2.65,0]];
+      auxiliary.push(vapor);
+      line(model,vapor,hot);
+    }
   } else if (activity.type === 'quinoa') {
     const stages = [
       ['Limpieza y selección', 'Operación mecánica. Retira impurezas y clasifica el grano.', 'grader'],
@@ -252,13 +299,15 @@ function rebuild(activity) {
   selector.replaceChildren(...parts.map(({ name }, i) => new Option(name, i)));
   phase = 0;
   moveFlow();
-  inspect(['chiller','quinoa'].includes(activity.type) ? 0 : 1);
+  inspect(['chiller','quinoa'].includes(activity.type) || parts.length === 1 ? 0 : 1);
 }
 
 function moveFlow() {
   flow.forEach((particle, i) => {
-    const p = ((phase + i / flow.length) % 1) * (route.length - 1);
-    const start = route[Math.floor(p)], end = route[Math.floor(p) + 1];
+    const tracks = [route, ...auxiliary];
+    const track = tracks[i % tracks.length];
+    const p = ((phase + i / flow.length) % 1) * (track.length - 1);
+    const start = track[Math.floor(p)], end = track[Math.floor(p) + 1];
     particle.position.fromArray(start).lerp(new T.Vector3(...end), p % 1);
     particle.position.y += .13;
   });

@@ -312,3 +312,127 @@ export const lessons = [
     }
   }
 ];
+
+const balance = (result, topology, streams) => ({
+  ...result, balance: { topology, streams }
+});
+const stream = (key, label, value, unit = 'kg/h') => ({ key, label, value, unit });
+
+const bypassCase = {
+  name: 'Derivación con tratamiento parcial', type: 'bypass',
+  brief: 'Parte de la alimentación evita el tratamiento. La derivación se recombina con la corriente tratada.',
+  inputs: [positive('Alimentación fresca', 'kg/h', 1000), percent('Derivación', 20),
+    percent('Soluto en alimentación', 10), percent('Soluto retirado en el tratamiento', 75)],
+  formula: 'D = βF     T = F−D     W = T xF η     P = D + T − W     xP = (F xF − W)/P',
+  check: 'Pon la derivación en 0 % y luego en 100 %. Compara la concentración del producto en ambos extremos.',
+  solve([feed, bypass, concentration, recovery]) {
+    const d = feed * bypass / 100, t = feed - d, waste = t * concentration / 100 * recovery / 100;
+    const product = feed - waste;
+    if (product <= 0) throw Error('Se necesita un caudal de producto positivo para calcular su concentración.');
+    const xp = (feed * concentration / 100 - waste) / product * 100;
+    return balance(answer([metric('Producto mezclado',product,'kg/h'),metric('Soluto en producto',xp,'%'),
+      metric('Soluto separado',waste,'kg/h')],
+      ['En el divisor, D = ' + f(feed) + ' · ' + f(bypass / 100) + ' = ' + f(d) + ' kg/h. Al tratamiento entran ' + f(t) + ' kg/h.',
+       'Encuentra el soluto en la rama tratada y multiplica por la fracción retirada: W = ' + f(waste) + ' kg/h.',
+       'En el mezclador suma D y T − W. El balance global da F = P + W. Para xP divide el soluto restante entre P.'],
+      ['Entrada · '+f(feed)+' kg/h','Rama tratada · '+f(t)+' kg/h','Producto · '+f(product)+' kg/h']),
+      'bypass',[stream('F','Alimentación fresca',feed),stream('D','Derivación',d),stream('T','Entra al tratamiento',t),
+        stream('W','Soluto retirado',waste),stream('M','Sale del tratamiento',t-waste),stream('P','Producto mezclado',product)]);
+  }
+};
+
+function recycleCase(hasPurge) {
+  const inputs = [positive('Alimentación fresca', 'kg/h', 200), field('Fracción de producto por pasada', '%', 60, 1, 100)];
+  if (hasPurge) inputs.push(percent('Fracción purgada del rechazo', 10));
+  return {
+    name: hasPurge ? 'Recirculación con purga' : 'Recirculación de proceso', type: hasPurge ? 'purge' : 'recycle',
+    brief: 'Un mezclador combina alimentación y retorno. La salida del proceso se divide en producto y rechazo.',
+    inputs, formula: hasPurge
+      ? 'T = F/[1−(1−p)(1−x)]     P = xT     G = (1−x)T     V = pG     R = G−V'
+      : 'T = F/x     P = xT     R = (1−x)T     F = P',
+    check: hasPurge
+      ? 'Iguala la purga a 0 % y compara con el caso de recirculación. Verifica el balance F = P + V.'
+      : 'Reduce la fracción de producto por pasada y observa cómo aumenta el retorno.',
+    solve([feed, productFraction, purgeFraction = 0]) {
+      const x = productFraction / 100, p = purgeFraction / 100;
+      const total = feed / (x + p * (1 - x));
+      const product = x * total, reject = (1 - x) * total, purge = p * reject, recycle = reject - purge;
+      const metrics = [metric('Carga al proceso',total,'kg/h'),metric('Retorno',recycle,'kg/h'),metric('Producto',product,'kg/h')];
+      if (hasPurge) metrics.push(metric('Purga',purge,'kg/h'));
+      return balance(answer(metrics,
+        ['Plantea el mezclador: T = F + R. El proceso entrega T al separador.',
+         'Calcula P = xT y G = (1 − x)T. ' + (hasPurge ? 'Se purga V = pG y regresa R = (1 − p)G.' : 'El rechazo completo regresa al mezclador.'),
+         'Sustituye R en el balance del mezclador para obtener T = ' + f(total) + ' kg/h.',
+         'Verifica la frontera global: ' + f(feed) + ' = ' + f(product) + (hasPurge ? ' + ' + f(purge) : '') + ' kg/h.'],
+        ['Fresco · '+f(feed)+' kg/h','Retorno · '+f(recycle)+' kg/h','Producto · '+f(product)+' kg/h']),
+        hasPurge ? 'purge' : 'recycle', [stream('F','Alimentación fresca',feed),stream('T','Alimentación total al proceso',total),
+          stream('P','Producto',product),stream('G','Rechazo del separador',reject),stream('R','Recirculación',recycle),
+          ...(hasPurge ? [stream('V','Purga',purge)] : [])]);
+    }
+  };
+}
+
+const absorptionCase = {
+  name: 'Absorción gas–líquido', type: 'absorber',
+  brief: 'Una columna transfiere un soluto del gas a un solvente líquido fresco.',
+  inputs: [positive('Gas de alimentación', 'kg/h', 1000), percent('Soluto en el gas de entrada', 8),
+    positive('Solvente líquido fresco', 'kg/h', 200), percent('Soluto capturado', 75)],
+  formula: 'Bcapt = G₂ y₂ η     G₃ = G₂−Bcapt     L₄ = L₁+Bcapt     x₄ = Bcapt/L₄',
+  check: 'Sube el caudal de solvente con captura fija. Observa cómo se diluye el líquido rico en este balance simplificado.',
+  solve([gas, soluteFraction, liquid, capture]) {
+    const solute = gas * soluteFraction / 100, transferred = solute * capture / 100;
+    const treated = gas - transferred, rich = liquid + transferred;
+    if (treated <= 0) throw Error('El caudal del gas tratado debe ser positivo para calcular su composición.');
+    return balance(answer([metric('Soluto transferido',transferred,'kg/h'),metric('Gas tratado',treated,'kg/h'),
+      metric('Líquido rico',rich,'kg/h'),metric('Soluto en el líquido rico',transferred/rich*100,'%')],
+      ['Identifica las cuatro corrientes: L₁ y G₂ entran, G₃ y L₄ salen. El solvente y el gas inerte permanecen en sus fases.',
+       'El gas trae ' + f(solute) + ' kg/h de soluto. Multiplica por la captura para hallar ' + f(transferred) + ' kg/h transferidos.',
+       'Resta el soluto capturado al gas y súmalo al líquido. Cierra el balance: L₁ + G₂ = G₃ + L₄.'],
+      ['Gas y solvente','Captura · '+f(transferred)+' kg/h','Gas tratado y líquido rico']),
+      'absorption',[stream('L₁','Solvente fresco',liquid),stream('G₂','Gas de alimentación',gas),
+        stream('G₃','Gas tratado',treated),stream('L₄','Líquido rico',rich)]);
+  }
+};
+
+function crystalCase(evaporation) {
+  const inputs = [positive('Alimentación de solución', 'kg/h', 1000), field('Soluto en alimentación', '%', 25, 0.01, 99),
+    field('Soluto en licor madre saturado', '%', 12, 0.01, 99)];
+  if (evaporation) inputs.push(field('Solvente evaporado','kg/h',150));
+  return {
+    name: evaporation ? 'Cristalización por evaporación' : 'Cristalización por enfriamiento', type: evaporation ? 'crystal-evap' : 'crystal-cool',
+    brief: 'Separa cristales secos de soluto puro y un licor madre a la concentración de saturación indicada.',
+    inputs, formula: evaporation
+      ? 'A = M + C + E     A xA = M xM + C     C = [A xA − (A−E)xM]/(1−xM)'
+      : 'A = M + C     A xA = M xM + C     C = A(xA−xM)/(1−xM)',
+    check: evaporation
+      ? 'Pon el solvente evaporado en cero y compara con el cálculo de enfriamiento para la misma concentración final.'
+      : 'Aumenta la solubilidad del licor madre y observa cómo cambia la masa de cristales.',
+    solve([feed, solute, saturated, evaporated = 0]) {
+      const x = solute / 100, y = saturated / 100;
+      if (evaporated >= feed * (1 - x)) throw Error('La evaporación debe dejar solvente disponible para formar el licor madre.');
+      const crystals = (feed * x - (feed - evaporated) * y) / (1 - y);
+      if (crystals < -1e-9) throw Error('Con estos datos la solución no alcanza la saturación necesaria para formar cristales.');
+      const solid = Math.max(0, crystals), mother = feed - evaporated - solid;
+      const metrics = [metric('Cristales secos',solid,'kg/h'),metric('Licor madre',mother,'kg/h')];
+      if (evaporation) metrics.push(metric('Vapor de solvente',evaporated,'kg/h'));
+      return balance(answer(metrics,
+        ['Expresa la masa de soluto de entrada como A xA = ' + f(feed * x) + ' kg/h.',
+         'En la salida, el soluto se reparte como M xM + C. Los cristales son puros y el vapor, cuando existe, es solvente.',
+         'Sustituye M = A − C' + (evaporation ? ' − E' : '') + ' en el balance de soluto y despeja C = ' + f(solid) + ' kg/h.',
+         'Recupera M = ' + f(mother) + ' kg/h y verifica ambos balances.'],
+        ['Solución · '+f(feed)+' kg/h','Licor madre · '+f(mother)+' kg/h','Cristales · '+f(solid)+' kg/h']),
+        evaporation ? 'crystal-evap' : 'crystal-cool',
+        [stream('A','Alimentación',feed),stream('M','Licor madre',mother),stream('C','Cristales secos',solid),
+          ...(evaporation ? [stream('E','Solvente evaporado',evaporated)] : [])]);
+    }
+  };
+}
+
+export const scenarios = lessons.map((lesson, index) => {
+  const alternatives = {
+    3: [bypassCase],
+    6: [recycleCase(false), recycleCase(true)],
+    12: [absorptionCase, crystalCase(false), crystalCase(true)]
+  }[index];
+  return alternatives ? { ...lesson, cases: [lesson, ...alternatives] } : lesson;
+});
