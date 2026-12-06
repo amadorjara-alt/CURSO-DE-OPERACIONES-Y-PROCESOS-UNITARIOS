@@ -1,0 +1,15 @@
+export const weeks = [["Introducción a los procesos","Tanque","Volumen|m³|4","Caudal|m³/h|2","Tiempo de residencia|h","V / Q","a/b"],
+ ["Combustibles y eficiencia","Caldera","Consumo|kg/h|80","PCI|MJ/kg|42","Potencia térmica del combustible|kW","ṁ · PCI / 3,6","a*b/3.6"],
+ ["Vapor y humedad","Humidificador","Temperatura seca|°C|25","Humedad relativa|%|50","Razón de humedad|g/kg aire seco","622 · pv / (101,325 − pv)","humidity(a,b)"],
+ ["Balance de masa","Mezclador","Entrada A|kg/h|120","Entrada B|kg/h|80","Salida total|kg/h","ṁA + ṁB","a+b"],
+ ["Balance con reacción","Reactor","Reactivo A|mol/s|10","Conversión de A|%|75","Consumo de A|mol/s","ṅA · X","a*b/100"],
+ ["Balance de energía","Calentador","Agua|kg/s|2","Aumento de temperatura|K|20","Calor sensible|kW","ṁ · 4,18 · ΔT","a*4.18*b"],
+ ["Balances combinados","Evaporador","Agua evaporada|kg/h|500","Calor latente|kJ/kg|2257","Carga de evaporación|kW","ṁevap · λ / 3600","a*b/3600"],
+ ["Integración de balances","Separador","Alimentación|kg/h|200","Fracción a producto|%|60","Producto|kg/h","ṁF · fracción","a*b/100"],
+ ["Transporte de fluidos","Tramo de tubería","Reynolds|—|100000","Rugosidad relativa|—|0.001","Factor de Darcy|—","64/Re o aproximación de Haaland","friction(a,b)"],
+ ["Impulsión y compresión","Bomba centrífuga","Caudal de agua|m³/h|50","Altura manométrica|m|23","Potencia en el eje (η=0,72)|kW","ρgQH / η","1000*9.81*(a/3600)*b/(1000*.72)"],
+ ["Transferencia de calor","Intercambiador","Coeficiente global|W/(m²·K)|450","Diferencia media logarítmica|K|25","Carga por unidad de área|kW/m²","U · ΔTml","a*b/1000"],
+ ["Procesos con aire","Secador","Aire seco|kg/s|2","Aumento de razón de humedad|g/kg aire seco|6","Agua retirada|kg/h","ṁas · Δω · 3,6","a*b*3.6"],
+ ["Separación y recuperación","Columna","Soluto en alimentación|kg/h|60","Recuperación|%|90","Soluto recuperado|kg/h","ṁsoluto · recuperación","a*b/100"],
+ ["Refrigeración y climatización","Evaporador frigorífico","Efecto frigorífico específico|kJ/kg|140","Trabajo específico|kJ/kg|40","COP frigorífico|—","(h₁ − h₄) / (h₂ − h₁)","a/b"]];
+export const equipmentLabels=['Alimentación','Equipo de proceso','Salida'];
