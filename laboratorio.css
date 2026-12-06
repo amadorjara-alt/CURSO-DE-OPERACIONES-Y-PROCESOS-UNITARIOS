@@ -85,6 +85,13 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .lesson-nav{display:flex;gap:8px;flex-wrap:wrap;padding:8px;margin:16px 0;background:#0b1927;border:1px solid #30475a;border-radius:12px}
 .lesson-nav button{flex:1 1 180px;min-height:44px;border-color:transparent;background:transparent;color:#bad0dd}
 .lesson-nav button[aria-selected="true"]{background:#43d9c7;color:#09232d;border-color:#43d9c7}
+.key-concepts{padding-left:1.35rem;color:#c6d9e5;line-height:1.7}
+.key-concepts li{margin:.6rem 0}
+.lesson-theory > #lesson-equations{display:none}
+.formula-definitions{display:grid;gap:10px;margin:12px 0 20px}
+.formula-card{background:#0b1927;border:1px solid #34526a;border-radius:10px;padding:12px 16px}
+.formula-card .equation-panel{margin:0 0 8px;overflow-x:auto}
+.formula-card p{margin:0;color:#c6d9e5;line-height:1.6;font-size:.94rem}
 #semanas[data-lesson-view="theory"] #weekly-work>section:not(.lesson-theory),
 #semanas[data-lesson-view="theory"] #weekly-work>div.work,
 #semanas[data-lesson-view="theory"] #weekly-work>div.panel,
