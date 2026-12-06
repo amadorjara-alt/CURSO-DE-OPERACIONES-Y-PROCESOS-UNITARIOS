@@ -789,7 +789,7 @@ $('count').textContent = available.length;
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261206-5').then(module => {
+import('./src/maquetas.mjs?v=20261206-7').then(module => {
   plant = module;
   plant.updatePlant(activity);
   calculate();
