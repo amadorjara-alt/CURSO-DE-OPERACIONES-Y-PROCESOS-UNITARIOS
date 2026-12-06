@@ -406,9 +406,32 @@ function machineBody(group, kind) {
       box(group, [1.2, .55, .88], accent, 0, .48, 0);
       break;
     case 'mill':
-      box(group, [1.18, 1.12, 1.01], dark, 0, .62, 0);
-      for (const x of [-.27,.27]) cylinder(group, .25, .98, metal, [x, 1.03, 0], 'z');
-      object(group, new T.CylinderGeometry(.45,.22,.45,4), accent, 0, 1.56, 0);
+      // Molino referencial de gabinete y cámara frontal, inspirado en la imagen.
+      box(group, [1.28, 1.14, .92], 0xc8cece, 0, .66, 0);
+      box(group, [1.36, .075, 1], steel, 0, 1.25, 0);
+      box(group, [.60, .85, .018], 0xaeb8bb, -.32, .65, .47);
+      for (const x of [-.55,.55]) for (const z of [-.35,.35]) {
+        cylinder(group, .07, .08, dark, [x,.055,z]);
+      }
+      // Tolva piramidal con boca ancha y cuello de descarga.
+      const hopper = object(group, new T.CylinderGeometry(.57,.17,.49,4,1,false), 0xc4c9c8, 0,2.20,0);
+      hopper.rotation.y = Math.PI / 4;
+      box(group, [.84,.07,.84], steel, 0,2.46,0);
+      cylinder(group, .13, .24, dark, [0,1.86,0]);
+      // Carcasa de molienda circular y tapa con pernos.
+      cylinder(group, .43, .42, steel, [0,1.65,0], 'z');
+      cylinder(group, .36, .035, 0xe3e6e3, [0,1.65,.225], 'z');
+      ring(group,.38,.028,0,1.65,.245,'z',dark);
+      for (let i=0;i<8;i++) {
+        const angle=i*Math.PI/4;
+        cylinder(group,.025,.025,dark,[Math.cos(angle)*.31,1.65+Math.sin(angle)*.31,.26],'z');
+      }
+      // Boca de salida inclinada y pulsadores de marcha/parada.
+      const outlet = cylinder(group,.19,.32,dark,[.35,.88,.53],'z');
+      outlet.rotation.x = -.18;
+      ring(group,.19,.025,.35,.88,.70,'z',steel);
+      cylinder(group,.035,.025,0x37a25e,[-.46,1.02,.49],'z');
+      cylinder(group,.035,.025,0xc84b40,[-.36,1.02,.49],'z');
       break;
     case 'valve':
       for (const sign of [-1, 1]) {
