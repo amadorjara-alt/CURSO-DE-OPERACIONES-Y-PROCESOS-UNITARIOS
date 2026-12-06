@@ -6,13 +6,14 @@ const frame = $('weekly-view');
 const selector = $('weekly-equipment');
 const button = $('weekly-run');
 const resetCamera = $('weekly-camera');
-const metal = 0x889caf, dark = 0x24384d, accent = 0x43d9c7, hot = 0xf3a35c, cold = 0x68aaff;
+const metal = 0x9ba8ac, dark = 0x34434b, accent = 0x43bfb2, hot = 0xf3a35c, cold = 0x68aaff;
+const steel=0xaebbc1, paint=0x687e83, safety=0xdca044, rubber=0x252e34;
 const parts = [];
 let renderer, scene, camera, controls, model, flow = [], route = [], auxiliary = [], running = false, phase = 0, last = 0, motion = 1;
 let currentKey = '';
 
 function object(parent, geometry, color, x = 0, y = 0, z = 0) {
-  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color, metalness: .28, roughness: .47 }));
+  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color, metalness: color === metal || color === steel ? .52 : .20, roughness: color === metal || color === steel ? .34 : .55 }));
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -25,7 +26,7 @@ function box(group, size, color, ...position) {
 }
 
 function cylinder(group, radius, length, color, position, axis = 'y') {
-  const mesh = object(group, new T.CylinderGeometry(radius, radius, length, 28), color, ...position);
+  const mesh = object(group, new T.CylinderGeometry(radius, radius, length, 48), color, ...position);
   if (axis === 'x') mesh.rotation.z = Math.PI / 2;
   if (axis === 'z') mesh.rotation.x = Math.PI / 2;
   return mesh;
@@ -42,10 +43,46 @@ function line(group, points, color, radius = .085) {
   });
 }
 
+function ring(group,r,t,x,y,z,axis='y',color=steel){
+  const m=object(group,new T.TorusGeometry(r,t,10,48),color,x,y,z);
+  if(axis==='y')m.rotation.x=Math.PI/2;
+  if(axis==='x')m.rotation.y=Math.PI/2;
+  return m;
+}
+function rod(group,a,b,r=.025,color=steel){
+  const start=new T.Vector3(...a),end=new T.Vector3(...b),d=end.clone().sub(start);
+  if(d.length()<.00001)return;
+  const m=cylinder(group,r,d.length(),color,start.clone().lerp(end,.5).toArray());
+  m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+}
+function gauge(group,x,y,z,r=.105){
+  cylinder(group,r,.065,dark,[x,y,z],'z');
+  cylinder(group,r*.82,.012,0xe6e8df,[x,y,z+.04],'z');
+  rod(group,[x,y,z+.05],[x+r*.48,y+r*.45,z+.05],.009,0xc14a35);
+  for(let i=0;i<7;i++){
+    const a=Math.PI*.2+i*Math.PI*.6/6;
+    rod(group,[x+Math.cos(a)*r*.61,y+Math.sin(a)*r*.61,z+.05],[x+Math.cos(a)*r*.73,y+Math.sin(a)*r*.73,z+.05],.006,dark);
+  }
+}
+function ladder(group,x,z,top,bottom=.16){
+  const w=.24;
+  for(const side of [-1,1])rod(group,[x+side*w/2,bottom,z],[x+side*w/2,top,z],.024,safety);
+  for(let y=bottom+.1;y<top-.04;y+=.16)rod(group,[x-w/2,y,z],[x+w/2,y,z],.016,safety);
+}
+function platform(group,r,y){
+  cylinder(group,r+.21,.055,dark,[0,y,0]);
+  ring(group,r+.24,.026,0,y+.34,0,'y',safety);
+  ring(group,r+.24,.015,0,y+.17,0,'y',steel);
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5;
+    rod(group,[(r+.24)*Math.cos(a),y,(r+.24)*Math.sin(a)],[(r+.24)*Math.cos(a),y+.34,(r+.24)*Math.sin(a)],.018,steel);
+  }
+}
 function flange(group, x, y, z, radius = .17, axis = 'x') {
   cylinder(group,radius,.065,metal,[x,y,z],axis);
-  for(let i=0;i<6;i++){
-    const angle=i*Math.PI/3, a=radius*.78*Math.cos(angle), b=radius*.78*Math.sin(angle);
+  ring(group,radius*.93,.009,x,y,z,axis,dark);
+  for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4, a=radius*.78*Math.cos(angle), b=radius*.78*Math.sin(angle);
     const position=axis==='x'?[x,y+a,z+b]:axis==='z'?[x+a,y+b,z]:[x+a,y,z+b];
     cylinder(group,.022,.085,dark,position,axis);
   }
@@ -53,6 +90,7 @@ function flange(group, x, y, z, radius = .17, axis = 'x') {
 function skid(group, length, width, x = 0, z = 0) {
   for(const side of [-1,1]) box(group,[length,.1,.13],dark,x,.055,z+side*width/2);
   for(const end of [-1,1]) box(group,[.12,.11,width+.14],metal,x+end*length/2,.055,z);
+  for(const a of [-1,1])for(const b of [-1,1]){box(group,[.20,.045,.20],steel,x+a*length*.40,.025,z+b*width*.5);cylinder(group,.032,.06,rubber,[x+a*length*.40,.063,z+b*width*.5]);}
 }
 function motor(group, x, y, z) {
   cylinder(group,.27,.78,dark,[x,y,z],'z');
@@ -60,6 +98,9 @@ function motor(group, x, y, z) {
   cylinder(group,.23,.1,metal,[x,y,z-.43],'z');
   box(group,[.26,.13,.25],dark,x,y+.28,z);
   box(group,[.47,.15,.62],metal,x,y-.31,z);
+  ring(group,.22,.025,x,y,z-.49,'z',steel);
+  for(let i=-3;i<=3;i++)rod(group,[x+i*.052,y-.15,z-.49],[x+i*.052,y+.15,z-.49],.012,steel);
+  cylinder(group,.08,.12,steel,[x,y,z+.44],'z');
 }
 function directionMarkers(track, color) {
   if(track.length<2)return;
@@ -84,14 +125,47 @@ function device(name, detail, x = 0, z = 0) {
 }
 
 function vessel(group, radius, length, color) {
-  const mid = .45 + length / 2;
-  cylinder(group, radius, length, color, [0, mid, 0]);
-  for (const y of [.45, .45 + length]) {
-    const cap = object(group, new T.SphereGeometry(radius, 28, 14), color, 0, y, 0);
-    cap.scale.y = .32;
-    cylinder(group, radius + .045, .09, dark, [0, y, 0]);
+  const bottom=.45,top=bottom+length,mid=(bottom+top)/2;
+  const body=color===metal?paint:color;
+  cylinder(group,radius,length,body,[0,mid,0]);
+  for(const y of [bottom,top]){
+    const cap=object(group,new T.SphereGeometry(radius,48,24),body,0,y,0);
+    cap.scale.y=.32;
+    cylinder(group,radius+.026,.065,steel,[0,y,0]);
+    ring(group,radius+.024,.012,0,y+.035,0,'y',dark);
   }
-  for (const x of [-radius * .64, radius * .64]) box(group, [.12, .45, .17], dark, x, .23, 0);
+  for(const f of [.18,.78]){
+    cylinder(group,radius+.018,.045,safety,[0,bottom+length*f,0]);
+    ring(group,radius+.018,.008,0,bottom+length*f+.026,0,'y',steel);
+  }
+  for(const a of [Math.PI/4,3*Math.PI/4,5*Math.PI/4,7*Math.PI/4]){
+    const x=radius*.72*Math.cos(a),z=radius*.72*Math.sin(a);
+    box(group,[.11,.45,.13],dark,x,.24,z);
+    box(group,[.23,.055,.24],steel,x,.045,z);
+  }
+  const nozzleY=top+radius*.32;
+  cylinder(group,.115,.15,steel,[0,nozzleY+.06,0]);
+  flange(group,0,nozzleY+.15,0,.16,'y');
+  const mz=radius*.48;
+  cylinder(group,radius*.24,.12,steel,[radius*.42,top+radius*.23,mz]);
+  flange(group,radius*.42,top+radius*.30,mz,radius*.28,'y');
+  for(const side of [-1,1]){
+    cylinder(group,.10,.19,steel,[side*(radius+.07),.91,0],'x');
+    flange(group,side*(radius+.16),.91,0,.145,'x');
+  }
+  cylinder(group,.046,.13,steel,[-radius*.38,mid,radius*.99],'z');
+  gauge(group,-radius*.38,mid,radius+ .10,.095);
+  const sightX=radius*.42,sightZ=radius*.91;
+  rod(group,[sightX,bottom+.22,sightZ],[sightX,top-.16,sightZ],.025,dark);
+  rod(group,[sightX,bottom+.25,sightZ+.025],[sightX,top-.18,sightZ+.025],.013,0x90d4cf);
+  if(radius>=.70 && length<2){
+    // Access platform is offset below the head so the top connections remain visible.
+    platform(group,radius,top-.15);
+    ladder(group,-radius*.22,radius+.25,top+.18);
+  }else if(length>2){
+    platform(group,radius,top-.20);
+    ladder(group,0,radius+.25,top+.13);
+  }
 }
 
 function coil(group, color, radius = .45) {
@@ -134,7 +208,7 @@ function gear(group,x,y,color) {
   }
 }
 
-function machine(group, kind) {
+function machineBody(group, kind) {
   switch (kind) {
     case 'tank':
       vessel(group, .62, 1.36, metal);
@@ -319,6 +393,77 @@ function machine(group, kind) {
   }
 }
 
+// Additional equipment-specific fabrication detail, independent of numerical balances.
+function machine(group,kind){
+  machineBody(group,kind);
+  if(kind==='boiler'||kind==='dryer'){
+    const r=kind==='boiler'?.65:.68,body=kind==='boiler'?dark:metal;
+    for(const x of [-.95,.95]){
+      const head=object(group,new T.SphereGeometry(r,40,20),body,x,1.03,0);
+      head.scale.x=.22;
+      ring(group,r+.015,.035,x,1.03,0,'x',steel);
+    }
+    for(const x of [-.63,.63])ring(group,r+.02,.028,x,1.03,0,'x',safety);
+    for(const x of [-.55,.55]){
+      box(group,[.30,.07,1.10],steel,x,.07,0);
+      for(const z of [-.43,.43])cylinder(group,.045,.07,dark,[x,.13,z]);
+    }
+    if(kind==='boiler'){
+      cylinder(group,.17,.19,steel,[0,1.74,.23]);
+      flange(group,0,1.85,.23,.22,'y');
+      gauge(group,-.36,1.42,.52,.12);
+      box(group,[.32,.40,.12],dark,-.57,.78,.64);
+      box(group,[.22,.17,.025],0x90beb7,-.57,.84,.715);
+    }
+  }
+  if(kind==='pump'||kind==='compressor-centrifugal'||kind==='fan'){
+    const cy=kind==='pump'?.87:kind==='fan'?1:1.03;
+    const z=kind==='pump'?.50:kind==='fan'?.24:.25;
+    const r=kind==='pump'?.56:kind==='fan'?.69:.70;
+    ring(group,r,.027,0,cy,z,'z',steel);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      cylinder(group,.023,.08,steel,[r*.90*Math.cos(a),cy+r*.90*Math.sin(a),z+.025],'z');
+    }
+    if(kind==='pump')flange(group,1.13,1.45,.2,.23,'x');
+    if(kind==='compressor-centrifugal')flange(group,1.08,2.02,0,.22,'y');
+    if(kind==='fan')flange(group,1.04,1.37,-.07,.25,'x');
+  }
+  if(kind==='traydryer'||kind==='humidifier'||kind==='filterpress'){
+    const isFilter=kind==='filterpress',w=isFilter?.93:.86,h=kind==='humidifier'?1.6:isFilter?1.67:2.04;
+    for(const x of [-w,w])for(const z of [-.59,.59]){
+      box(group,[.065,h,.065],steel,x,h/2+.06,z);
+      box(group,[.16,.05,.16],dark,x,.035,z);
+    }
+    if(!isFilter){
+      for(const y of [.12,h])for(const z of [-.59,.59])box(group,[2*w+.08,.065,.065],steel,0,y,z);
+      box(group,[.23,.32,.09],dark,w+.15,h*.7,.56);
+      box(group,[.15,.11,.02],0x91b5bb,w+.15,h*.75,.615);
+    }else{
+      cylinder(group,.15,.42,steel,[1.05,1.06,0],'x');
+      cylinder(group,.065,.37,dark,[1.27,1.06,0],'x');
+    }
+  }
+  if(kind==='mixer'||kind==='reactor'){
+    const y=2.22;
+    for(let i=0;i<7;i++)cylinder(group,.235,.022,steel,[0,y-.14+i*.046,0]);
+    box(group,[.14,.18,.15],dark,.22,y,0);
+    cylinder(group,.11,.10,steel,[0,y+.24,0]);
+  }
+  if(kind==='pipe'){
+    for(const x of [-1.5,1.5]){flange(group,x,.91,0,.34,'x');gauge(group,x,1.58,.07,.145);}
+    for(const x of [-1,1]){
+      box(group,[.14,.64,.14],dark,x,.32,0);
+      box(group,[.34,.08,.43],steel,x,.06,0);
+      ring(group,.26,.028,x,.91,0,'x',steel);
+    }
+  }
+  if(kind==='valve'){
+    for(const x of [-.40,.40])flange(group,x,.91,0,.22,'x');
+    ring(group,.22,.025,0,1.52,0,'y',safety);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;rod(group,[0,1.52,0],[.21*Math.cos(a),1.52,.21*Math.sin(a)],.015,safety);}
+  }
+}
 function inspect(index) {
   const part = parts[index];
   if (!part) return;
@@ -514,11 +659,14 @@ try {
   renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled=true;
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.22;
+  renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   frame.replaceChildren(renderer.domElement);
   scene = new T.Scene();
-  scene.background = new T.Color(0x091521);
-  const deck=object(scene,new T.BoxGeometry(10,.1,6.7),0x263e50,0,-.13,0);
+  scene.background = new T.Color(0x14222e);
+  const deck=object(scene,new T.BoxGeometry(10,.1,6.7),0x52616a,0,-.13,0);
   deck.castShadow=false;
   const grid=new T.GridHelper(10,20,0x527089,0x30485b);
   grid.position.y=-.065;
@@ -527,21 +675,26 @@ try {
   const light = new T.DirectionalLight(0xffffff, 2.7);
   light.position.set(3, 8, 5);
   light.castShadow=true;
-  light.shadow.mapSize.set(512,512);
+  light.shadow.mapSize.set(1024,1024);
+  light.shadow.camera.left=-7;light.shadow.camera.right=7;light.shadow.camera.top=5;light.shadow.camera.bottom=-5;
+  light.shadow.camera.far=25;
+  const fill=new T.DirectionalLight(0xcfe7ff,1.1);fill.position.set(-6,4,-4);scene.add(fill);
   light.shadow.normalBias=.025;
   scene.add(light);
   camera = new T.PerspectiveCamera(42, 1, .1, 100);
   camera.position.set(7.4, 5.3, 8.2);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, .94, 0);
-  controls.minDistance = 3;
+  controls.enableDamping=true;
+  controls.dampingFactor=.09;
+  controls.minDistance = 2;
   controls.maxDistance = 18;
   controls.update();
   controls.saveState();
   const resize = () => {
     const w = frame.clientWidth;
     if (w <= 0) return;
-    const h = w < 480 ? 310 : 365;
+    const h = w < 480 ? 330 : 430;
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -561,6 +714,7 @@ try {
       moveFlow();
     }
     last = time;
+    controls.update();
     renderer.render(scene, camera);
   });
 } catch {
