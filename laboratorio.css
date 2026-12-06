@@ -112,3 +112,8 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 #weekly-result .result > div{text-align:right}
 .baseline-value{display:block;color:#9eb8ca;font-size:12px}
 @media(max-width:500px){.model-actions{justify-content:flex-start}#weekly-work .sectionhead{flex-wrap:wrap}}
+
+#cycle-plot{max-width:980px;min-width:540px}
+#cycle-plot .ph-quality{fill:#a0dacf;font-size:12px}
+#mollier-p,#mollier-h{max-width:180px}
+#weekly-cycle label{display:inline-block;margin:8px 10px 0 0}

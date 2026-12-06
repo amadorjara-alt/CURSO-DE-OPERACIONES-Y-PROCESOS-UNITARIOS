@@ -132,7 +132,7 @@ const multistage = {
   name:'Compresión multietapa con enfriador', type:'compressor-multi', family:'Compresores',
   source:'S10 · diapositiva 21. Caso de práctica con datos editables.',
   brief:'Compara la compresión en una etapa con una compresión escalonada que enfría el aire entre etapas.',
-  instructions:['Selecciona la primera etapa, el enfriador y la segunda etapa de la maqueta. La vista muestra dos equipos como ejemplo.',
+  instructions:['Selecciona la primera etapa, el enfriador y la segunda etapa de la vista 3D. La vista muestra dos equipos como ejemplo.',
     'Reparte la relación de presiones entre las etapas y calcula la potencia total con enfriamiento ideal.'],
   inputs:[positive('Caudal normal de aire','Nm³/h',100),field('Relación total Pfinal/Pinicial','—',7,1,30),
     positive('Temperatura de entrada','K',293),field('Rendimiento por etapa','%',80,1,100),
@@ -414,7 +414,7 @@ export const lessons = [
     topic: 'Producción de frío y aire acondicionado', name: 'Ciclo de refrigeración por compresión', type: 'chiller',
     brief: 'Introduce estados de ejemplo o valores leídos en una carta p–h de R134a y calcula el desempeño.',
     inputs: [positive('Presión de evaporación', 'bar abs.', 2), positive('Presión de condensación', 'bar abs.', 10),
-      field('h₁ · salida del evaporador', 'kJ/kg', 390), field('h₂ · salida del compresor', 'kJ/kg', 430),
+      field('h₁ · salida del evaporador', 'kJ/kg', 400), field('h₂ · salida del compresor', 'kJ/kg', 430),
       field('h₃ · salida del condensador', 'kJ/kg', 250), positive('Flujo de refrigerante', 'kg/s', 0.1)],
     formula: 'h₄ = h₃     Q̇ev = ṁ(h₁−h₄)     Ẇ = ṁ(h₂−h₁)     Q̇cond = ṁ(h₂−h₃)     COP = Q̇ev/Ẇ',
     check: 'Localiza los cuatro estados en tu carta de R134a. Ajusta las entalpías para reproducir el ejercicio de clase.',
@@ -547,10 +547,85 @@ function crystalCase(evaporation) {
   };
 }
 
+
+const sensibleAir = {
+  name:'Calentamiento sensible de aire', type:'heater', chart:'air',
+  brief:'Un calentador lleva el aire a una temperatura mayor sin añadir ni retirar vapor de agua.',
+  instructions:['Sigue el aire por el calentador y ubica ambos estados en la carta.', 'Lee hA y hB y multiplica el aumento por el caudal seco.'],
+  inputs:[positive('Flujo de aire seco','kg/s',1.25),field('Temperatura de entrada','°C',20,0,60),
+    percent('Humedad relativa de entrada',55),field('Temperatura de salida','°C',38,0,60),
+    field('Presión absoluta','kPa',101.325,70,110)],
+  formula:'ωB = ωA     h = 1,006T + ω(2501 + 1,86T)     Q̇ = ṁas(hB−hA)',
+  check:'Sube la temperatura de salida. En la carta, la trayectoria es horizontal: h crece, ω permanece fija y la humedad relativa baja.',
+  solve([mass,ti,rh,to,p]){
+    if(to<ti)throw Error('Para este calentador, usa una temperatura de salida igual o mayor a la de entrada.');
+    const w=humidity(ti,rh,p)/1000, a=moistAirState(ti,w,p), b=moistAirState(to,w,p);
+    return {...answer([metric('Entalpía de entrada',a.h,'kJ/kg aire seco'),metric('Entalpía de salida',b.h,'kJ/kg aire seco'),
+      metric('Potencia térmica',mass*(b.h-a.h),'kW'),metric('Humedad relativa de salida',b.relative,'%')],
+      ['Lee ωA en la carta. Como no se añade agua, ωB = ωA = '+f(w*1000)+' g/kg.',
+       'Sigue la línea horizontal hasta '+f(to)+' °C. Lee hA = '+f(a.h)+' y hB = '+f(b.h)+' kJ/kg.',
+       'Multiplica la diferencia de entalpías por '+f(mass)+' kg/s de aire seco.'],
+      ['Entrada · h = '+f(a.h)+' kJ/kg','Calentamiento sensible','Salida · h = '+f(b.h)+' kJ/kg']),
+      airChart:{pressure:p,points:[{label:'A',t:ti,omega:w},{label:'B',t:to,omega:w}]}};
+  }
+};
+
+const mixAir = {
+  name:'Mezcla adiabática de dos corrientes',type:'mixer',chart:'air',
+  brief:'Dos corrientes de aire húmedo se mezclan a la misma presión sin intercambio de calor con el entorno.',
+  instructions:['Sigue ambas entradas hacia el mezclador y ubica A, B y M en la carta.', 'Aplica los balances de aire seco, vapor de agua y entalpía.'],
+  inputs:[positive('Flujo seco A','kg/s',1),field('Bulbo seco A','°C',20,0,60),percent('Humedad relativa A',60),
+    positive('Flujo seco B','kg/s',2),field('Bulbo seco B','°C',36,0,60),percent('Humedad relativa B',45),
+    field('Presión absoluta','kPa',101.325,70,110)],
+  formula:'ωM = (ṁAωA+ṁBωB)/(ṁA+ṁB)     hM = (ṁAhA+ṁBhB)/(ṁA+ṁB)     TM = (hM−2501ωM)/(1,006+1,86ωM)',
+  check:'Aumenta el caudal B. El punto M se desplaza hacia B y su entalpía se acerca a hB.',
+  solve([m1,t1,rh1,m2,t2,rh2,p]){
+    const w1=humidity(t1,rh1,p)/1000,w2=humidity(t2,rh2,p)/1000;
+    const a=moistAirState(t1,w1,p),b=moistAirState(t2,w2,p),total=m1+m2;
+    const w=(m1*w1+m2*w2)/total,h=(m1*a.h+m2*b.h)/total,t=(h-2501*w)/(1.006+1.86*w);
+    const c=moistAirState(t,w,p);
+    return {...answer([metric('Caudal seco de mezcla',total,'kg/s'),metric('Temperatura de mezcla',t,'°C'),
+      metric('Entalpía de mezcla',h,'kJ/kg aire seco'),metric('Humedad relativa de mezcla',c.relative,'%')],
+      ['Obtén hA = '+f(a.h)+' y hB = '+f(b.h)+' kJ/kg y lee las dos razones de humedad.',
+       'Pondera cada propiedad por el caudal de aire seco. hM = '+f(h)+' kJ/kg y ωM = '+f(w*1000)+' g/kg.',
+       'Despeja el bulbo seco a partir de hM y ωM: TM = '+f(t)+' °C. El alcance supone que no hay condensación.'],
+      ['A + B · '+f(total)+' kg/s','Balance adiabático','Mezcla · h = '+f(h)+' kJ/kg']),
+      airChart:{pressure:p,points:[{label:'A',t:t1,omega:w1},{label:'B',t:t2,omega:w2},{label:'M',t,omega:w}],segments:[[0,2],[1,2]]}};
+  }
+};
+
+const coolingAir = {
+  name:'Enfriamiento y deshumidificación',type:'exchanger',chart:'air',
+  brief:'Un serpentín enfría aire húmedo. Si cruza el punto de rocío, drena condensado.',
+  instructions:['Identifica el enfriador y observa cómo el recorrido en la carta cruza el punto de rocío.', 'Calcula la disminución de entalpía del aire y la salida de condensado.'],
+  inputs:[positive('Flujo de aire seco','kg/s',1.2),field('Bulbo seco de entrada','°C',30,0,60),percent('Humedad relativa de entrada',70),
+    field('Bulbo seco de salida','°C',14,0,60),field('Presión absoluta','kPa',101.325,70,110)],
+  formula:'ωB = min(ωA, ωsat(TB))     ṁcond = ṁas(ωA−ωB)     Q̇ ≈ ṁas(hA−hB) − ṁcond cp,agua TB',
+  check:'Sube la temperatura de salida por encima del punto de rocío y comprueba que desaparezca el condensado.',
+  solve([mass,ti,rh,to,p]){
+    if(to>ti)throw Error('Para este serpentín, usa una temperatura de salida igual o menor a la de entrada.');
+    const w=humidity(ti,rh,p)/1000, a=moistAirState(ti,w,p);
+    const wb=Math.min(w,humidity(to,100,p)/1000), b=moistAirState(to,wb,p);
+    const condensate=mass*(w-wb), load=mass*(a.h-b.h)-condensate*4.186*to;
+    const points=[{label:'A',t:ti,omega:w}];
+    if(condensate>0&&a.dew!==null)points.push({label:'R',t:a.dew,omega:w});
+    points.push({label:'B',t:to,omega:wb});
+    return {...answer([metric('Entalpía de entrada',a.h,'kJ/kg aire seco'),metric('Entalpía de salida',b.h,'kJ/kg aire seco'),
+      metric('Condensado',condensate*3600,'kg/h'),metric('Carga térmica de enfriamiento',load,'kW')],
+      ['Lee el punto de rocío. Si el serpentín enfría por debajo de él, aproxima la salida como aire saturado a la temperatura indicada.',
+       'Calcula la diferencia de humedad: ωA − ωB = '+f((w-wb)*1000)+' g/kg. Multiplica por el caudal seco para hallar el condensado.',
+       'Multiplica hA − hB por el caudal seco y resta la entalpía del condensado líquido a TB, referida a 0 °C.'],
+      ['Aire de entrada · '+f(a.h)+' kJ/kg','Condensado · '+f(condensate*3600)+' kg/h','Aire de salida · '+f(b.h)+' kJ/kg']),
+      airChart:{pressure:p,points,segments:points.slice(1).map((_,i)=>[i,i+1])}};
+  }
+};
+
 export const scenarios = lessons.map((lesson, index) => {
   const alternatives = {
+    2: [sensibleAir, mixAir],
     3: [bypassCase],
     6: [recycleCase(false), recycleCase(true)],
+    11: [coolingAir],
     12: [absorptionCase, crystalCase(false), crystalCase(true)]
   }[index];
   return alternatives ? { ...lesson, cases: [lesson, ...alternatives] } : lesson;

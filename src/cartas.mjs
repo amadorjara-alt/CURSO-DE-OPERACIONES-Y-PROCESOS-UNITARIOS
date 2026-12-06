@@ -12,7 +12,7 @@ const bounds = { left:86, right:820, top:38, bottom:450 };
 const omegaTop = .075;
 const palette = { bg:'#091925',grid:'#203b50',axes:'#8ba9bf',text:'#d7ebfa',cyan:'#50e3d2',warm:'#ffbd75',
   humidity:'#5a9ee6',wet:'#7ed8a2',volume:'#b59eed',highlight:'#f6c97e' };
-let kind = 'moody', synced = [], plot = null;
+let kind = 'moody', synced = [], segments = null, plot = null;
 const fmt = new Intl.NumberFormat('es-PE',{maximumFractionDigits:2});
 const lerp = (value, a, b, c, d) => c + (value-a)/(b-a)*(d-c);
 
@@ -151,8 +151,10 @@ function drawPsychrometric() {
   const chartPoints=synced.flatMap(p=>{
     try { return [{...moistAirState(p.t,p.omega,pressure),label:p.label}]; } catch { return []; }
   });
-  if(chartPoints.length===2){
-    const [a,b]=chartPoints;
+  const routes=segments??(chartPoints.length===2?[[0,1]]:[]);
+  for(const [i,j] of routes){
+    const a=chartPoints[i],b=chartPoints[j];
+    if(!a||!b)continue;
     line(x(a.t),y(a.omega),x(b.t),y(b.omega),palette.cyan,2.5,[8,4]);
     const theta=Math.atan2(y(b.omega)-y(a.omega),x(b.t)-x(a.t)), mx=(x(a.t)+x(b.t))/2,my=(y(a.omega)+y(b.omega))/2;
     for(const offset of [-.55,.55])line(mx-11*Math.cos(theta+offset),my-11*Math.sin(theta+offset),mx,my,palette.cyan,2.5);
@@ -163,6 +165,10 @@ function drawPsychrometric() {
   if(valid){
     const omega=humidity(t,rh,pressure)/1000;
     const state=moistAirState(t,omega,pressure);
+    if($('chart-layer-h').checked){
+      drawCurve(0,60,temp=>inside(temp,(state.h-1.006*temp)/(2501+1.86*temp)),palette.highlight,2.3,[7,4]);
+      if(omega<=omegaTop)label('h = '+fmt.format(state.h)+' kJ/kg',x(t),Math.max(bounds.top+17,y(omega)-26),palette.highlight,t>39?'right':'left');
+    }
     if(omega<=omegaTop){
       line(bounds.left,y(omega),x(t),y(omega),palette.highlight,1,[4,4]);
       line(x(t),y(omega),x(t),bounds.bottom,palette.highlight,1,[4,4]);
@@ -175,7 +181,7 @@ function drawPsychrometric() {
     values([['Humedad relativa',fmt.format(state.relative)+' %'],['Razón de humedad',fmt.format(omega*1000)+' g/kg aire seco'],
       ['Entalpía',fmt.format(state.h)+' kJ/kg aire seco'],['Bulbo húmedo',fmt.format(state.wet)+' °C'],
       ['Punto de rocío',state.dew===null?'—':fmt.format(state.dew)+' °C'],['Volumen específico',format.format(state.v)+' m³/kg aire seco'],
-      ...chartPoints.map(p=>['Estado '+p.label,fmt.format(p.t)+' °C · '+fmt.format(p.omega*1000)+' g/kg · '+fmt.format(p.relative)+' % HR'])]);
+      ...chartPoints.map(p=>['Estado '+p.label,fmt.format(p.t)+' °C · ω '+fmt.format(p.omega*1000)+' g/kg · h '+fmt.format(p.h)+' kJ/kg'])]);
   }else{
     $('chart-value').textContent='Usa una temperatura de 0 a 60 °C y una humedad relativa de 0 a 100 %.';
     values([]);
@@ -207,6 +213,7 @@ export function setChartCase(mode,{ point, airChart } = {}) {
   }else{
     const pressure=airChart?.pressure??seaLevelPressure;
     synced=airChart?.points??[];
+    segments=airChart?.segments??null;
     pressureInput.value=pressure;
     const first=synced[0];
     xInput.value=first?.t??25;

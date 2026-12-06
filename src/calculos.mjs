@@ -36,3 +36,30 @@ export function moistAirState(t, omega, pressure = seaLevelPressure) {
   }
   return { t, omega, relative: Math.min(100,relative), pv, dew, wet: (lower+upper)/2, h, v: moistAirVolume(t,omega,pressure) };
 }
+
+
+// Saturation samples [P bar abs., T °C, hf and hg kJ/kg], R134a on the IIR reference.
+// Sources: Thermoprops (CoolProp) and FluidProps saturation tables.
+export const r134aSaturation = [
+  [.5,-40.454,147.57,373.72],[1,-26.361,165.44,382.60],[2,-10.076,186.60,392.62],
+  [2.928,0,200,398.60],[3,.672,200.90,399.00],[5,15.735,221.50,407.47],
+  [5.7171,20,227.47,409.75],[10,39.388,255.50,419.16],[16.818,60,287.51,426.63],
+  [21.168,70,304.28,428.65],[26.332,80,322.39,428.81],[32.442,90,342.93,425.42],
+  [35.912,95,355.25,420.67],[38.152,98,364.47,415.14],[39.724,100,373.30,407.68]
+];
+
+export function classifyR134a(pressure, enthalpy) {
+  if(!Number.isFinite(pressure)||!Number.isFinite(enthalpy))return {region:'Ingresa p y h válidas.'};
+  const rows=r134aSaturation;
+  const i=rows.findIndex(row=>row[0]>=pressure);
+  if(i<0||pressure<rows[0][0])return {region:'Fuera del rango tabulado'};
+  const lo=rows[Math.max(0,i-1)], hi=rows[i];
+  const fraction=lo[0]===hi[0]?0:Math.log(pressure/lo[0])/Math.log(hi[0]/lo[0]);
+  const [t,hf,hg]=[1,2,3].map(j=>lo[j]+fraction*(hi[j]-lo[j]));
+  const limits={t,hf,hg};
+  if(enthalpy<hf-.05)return {...limits,region:'Líquido subenfriado'};
+  if(enthalpy>hg+.05)return {...limits,region:'Vapor sobrecalentado'};
+  if(Math.abs(enthalpy-hf)<=.05)return {...limits,region:'Líquido saturado',quality:0};
+  if(Math.abs(enthalpy-hg)<=.05)return {...limits,region:'Vapor saturado',quality:1};
+  return {...limits,region:'Mezcla líquido–vapor',quality:(enthalpy-hf)/(hg-hf)};
+}

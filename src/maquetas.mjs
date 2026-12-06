@@ -14,6 +14,8 @@ let currentKey = '';
 function object(parent, geometry, color, x = 0, y = 0, z = 0) {
   const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color, metalness: .28, roughness: .47 }));
   mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }
@@ -40,10 +42,43 @@ function line(group, points, color, radius = .085) {
   });
 }
 
+function flange(group, x, y, z, radius = .17, axis = 'x') {
+  cylinder(group,radius,.065,metal,[x,y,z],axis);
+  for(let i=0;i<6;i++){
+    const angle=i*Math.PI/3, a=radius*.78*Math.cos(angle), b=radius*.78*Math.sin(angle);
+    const position=axis==='x'?[x,y+a,z+b]:axis==='z'?[x+a,y+b,z]:[x+a,y,z+b];
+    cylinder(group,.022,.085,dark,position,axis);
+  }
+}
+function skid(group, length, width, x = 0, z = 0) {
+  for(const side of [-1,1]) box(group,[length,.1,.13],dark,x,.055,z+side*width/2);
+  for(const end of [-1,1]) box(group,[.12,.11,width+.14],metal,x+end*length/2,.055,z);
+}
+function motor(group, x, y, z) {
+  cylinder(group,.27,.78,dark,[x,y,z],'z');
+  for(let i=0;i<9;i++)cylinder(group,.29,.025,metal,[x,y,z-.30+i*.072],'z');
+  cylinder(group,.23,.1,metal,[x,y,z-.43],'z');
+  box(group,[.26,.13,.25],dark,x,y+.28,z);
+  box(group,[.47,.15,.62],metal,x,y-.31,z);
+}
+function directionMarkers(track, color) {
+  if(track.length<2)return;
+  track.slice(0,-1).forEach((start,i)=>{
+    const a=new T.Vector3(...start),b=new T.Vector3(...track[i+1]);
+    const delta=b.clone().sub(a);
+    if(delta.length()<.7)return;
+    const middle=a.clone().lerp(b,.67);
+    middle.y+=.18;
+    const arrow=object(model,new T.ConeGeometry(.102,.27,12),color,...middle.toArray());
+    arrow.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
+  });
+}
+
 function device(name, detail, x = 0, z = 0) {
   const group = new T.Group();
   group.position.set(x, 0, z);
   model.add(group);
+  skid(group,1.42,.92);
   parts.push({ group, name, detail });
   return group;
 }
@@ -72,7 +107,9 @@ function platePack(group, color) {
   for (const x of [-.65, .65]) {
     box(group, [.14, 1.57, 1.15], dark, x, 1.04, 0);
     box(group, [.16, .35, 1.12], metal, x, .19, 0);
+    for(const y of [.61,1.45])flange(group,x*1.17,y,.38,.145);
   }
+  for(const z of [-.60,.60])for(const y of [.43,1.61])cylinder(group,.025,1.6,metal,[0,y,z],'x');
 }
 
 
@@ -150,7 +187,8 @@ function machine(group, kind) {
     case 'pump':
       cylinder(group, .58, .53, accent, [0, .87, .23], 'z');
       cylinder(group, .22, .35, metal, [0, .87, .59], 'z');
-      cylinder(group, .3, .95, dark, [0, .87, -.52], 'z');
+      motor(group, 0,.87,-.55);
+      flange(group,0,.87,.81,.28,'z');
       line(group, [[.43, 1.1, .2], [.73, 1.45, .2], [1.13, 1.45, .2]], metal, .14);
       box(group, [1.5, .22, 1.48], dark, 0, .11, 0);
       break;
@@ -166,6 +204,7 @@ function machine(group, kind) {
       cylinder(group,.16,1.7,dark,[0,1.05,0],'x');
       axialRotor(group,0,.75,accent,7,.35);
       for(const x of [-.68,.68])axialRotor(group,x,.75,metal,0);
+      cylinder(group,.23,.32,metal,[.68,1.05,0],'x');
       box(group,[1.75,.24,.7],dark,0,.13,0);
       break;
     case 'fan-mixed':
@@ -228,7 +267,7 @@ function machine(group, kind) {
     case 'exchanger': platePack(group, hot); break;
     case 'dryer':
       cylinder(group, .68, 1.92, metal, [0, 1.03, 0], 'x');
-      for (const x of [-.62, .62]) cylinder(group, .73, .12, dark, [x, 1.03, 0], 'x');
+      for (const x of [-.62, .62]) { cylinder(group, .73, .12, dark, [x, 1.03, 0], 'x'); flange(group,x,1.03,0,.19); }
       for (const x of [-.68, .68]) box(group, [.23, .48, 1.18], dark, x, .24, 0);
       break;
     case 'column':
@@ -345,7 +384,7 @@ function rebuild(activity) {
   } else if (activity.type === 'compressor-multi') {
     const stage1=device('Etapa 1','Eleva inicialmente la presión del aire.',-2.5),
       exchanger=device('Interenfriador','Reduce la temperatura del aire antes de la etapa siguiente.'),
-      stage2=device('Etapa 2','Eleva el aire hasta la descarga. La maqueta ilustra dos etapas.',2.5);
+      stage2=device('Etapa 2','Eleva el aire hasta la descarga. La vista 3D ilustra dos etapas.',2.5);
     machine(stage1,'compressor-piston');
     machine(exchanger,'exchanger');
     machine(stage2,'compressor-piston');
@@ -368,13 +407,32 @@ function rebuild(activity) {
   } else {
     const feed = device('Alimentación', 'En las variables del caso puedes modificar las condiciones de entrada.', -3.25);
     const process = device(activity.name, activity.brief);
-    const outlet = device('Salida', 'Las corrientes y cargas calculadas se muestran debajo de la maqueta.', 3.25);
+    const outlet = device('Salida', 'Las corrientes y cargas calculadas se muestran debajo de la vista 3D.', 3.25);
     vessel(feed, .39, .92, metal);
     vessel(outlet, .39, .92, metal);
     machine(process, activity.type);
     route = [[-3.25, .91, 0], [-1.65, .91, 0], [0, .91, 0], [1.65, .91, 0], [3.25, .91, 0]];
     line(model, route.slice(0, 3), cold);
     line(model, route.slice(2), accent);
+  }
+  directionMarkers(route,cold);
+  auxiliary.forEach((track,index)=>directionMarkers(track,index===0?accent:hot));
+  if(!['chiller','quinoa','absorber','crystal-evap','crystal-cool'].includes(activity.type)){
+    for(const x of [-2.05,2.05])flange(model,x,.91,0,.145);
+  }
+  if($('flow-legend')){
+    const names=parts.map(({name})=>name);
+    const specialPaths={
+      bypass:'Divisor → tratamiento → mezclador. La derivación conecta el divisor con el mezclador.',
+      recycle:'Mezclador → proceso → separador. El rechazo regresa al mezclador.',
+      purge:'Mezclador → proceso → separador. El rechazo se divide en retorno y purga.',
+      absorber:'El gas asciende; el solvente líquido desciende hacia la salida inferior.',
+      'crystal-cool':'Alimentación → cristalizador → licor madre. Los cristales salen por la parte inferior.',
+      'crystal-evap':'Alimentación → cristalizador → licor madre. El vapor sale por arriba y los cristales salen por abajo.'
+    };
+    const sequence=specialPaths[activity.type]??
+      (activity.type==='chiller'?[...names,names[0]].join(' → '):names.join(' → '));
+    $('flow-legend').textContent='Flujo: '+sequence.replace(/\.$/,'')+'. Pulsa Iniciar flujo para ver la dirección de las corrientes.';
   }
   flow = Array.from({ length: 6 }, () => object(model, new T.SphereGeometry(.095, 10, 10), 0xeffffb));
   selector.replaceChildren(...parts.map(({ name }, i) => new Option(name, i)));
@@ -403,12 +461,22 @@ function setRunning(value) {
 try {
   renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
   frame.replaceChildren(renderer.domElement);
   scene = new T.Scene();
   scene.background = new T.Color(0x091521);
-  scene.add(new T.GridHelper(12, 24, 0x344d62, 0x23394c), new T.HemisphereLight(0xfff4e5, 0x617691, 2.3));
+  const deck=object(scene,new T.BoxGeometry(10,.1,6.7),0x263e50,0,-.13,0);
+  deck.castShadow=false;
+  const grid=new T.GridHelper(10,20,0x527089,0x30485b);
+  grid.position.y=-.065;
+  grid.scale.z=.67;
+  scene.add(grid,new T.HemisphereLight(0xfff4e5,0x617691,2.3));
   const light = new T.DirectionalLight(0xffffff, 2.7);
   light.position.set(3, 8, 5);
+  light.castShadow=true;
+  light.shadow.mapSize.set(512,512);
+  light.shadow.normalBias=.025;
   scene.add(light);
   camera = new T.PerspectiveCamera(42, 1, .1, 100);
   camera.position.set(7.4, 5.3, 8.2);

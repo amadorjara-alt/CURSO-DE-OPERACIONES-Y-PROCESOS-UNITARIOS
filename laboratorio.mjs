@@ -1,5 +1,6 @@
 import { byId as $, format } from './src/dom.mjs';
 import { scenarios as lessons } from './src/simuladores.mjs';
+import { r134aSaturation, classifyR134a } from './src/calculos.mjs';
 import { setChartCase } from './src/cartas.mjs';
 
 const tabs = $('weekly-tabs');
@@ -325,7 +326,8 @@ $('intro-range').addEventListener('input', e => {
 
 function setSessionCharts(kind) {
   $('cartas-ingenieria').hidden = !kind;
-  $('chart-apply').hidden = current !== 2;
+  $('chart-enthalpy-note').hidden = kind !== 'air';
+  $('chart-apply').hidden = activity.type !== 'humidifier';
   if (!kind) return;
   const moody = kind === 'moody';
   $('weekly-chart-title').textContent = moody ? 'Semana 9 · diagrama de Moody' : 'Carta psicrométrica interactiva';
@@ -344,52 +346,106 @@ function renderRoute(streams = []) {
   }));
 }
 
+const cycleFrame=$('cycle-plot');
+const stateNames=['1 · Salida del evaporador','2 · Salida del compresor','3 · Salida del condensador','4 · Salida de la válvula'];
+const scales={minH:120,maxH:560,minP:.5,maxP:50,left:75,right:809,top:44,bottom:390};
+let cyclePoints=[], probeCoordinates;
 function renderCycle(points) {
-  const target = $('weekly-cycle');
-  target.hidden = !points;
-  if (!points) {
-    $('cycle-plot').replaceChildren();
-    return;
-  }
-  const ns = 'http://www.w3.org/2000/svg';
-  const draw = (tag, attrs, label) => {
-    const element = document.createElementNS(ns, tag);
-    for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
-    if (label) element.textContent = label;
-    return element;
-  };
-  const pMax = points[1][1], pMin = points[0][1];
-  const hMin = points[2][0], hMax = points[1][0], dh = (hMax - hMin) * .15;
-  const x = h => 72 + 515 * (h - hMin + dh) / (hMax - hMin + 2 * dh);
-  const dlog = Math.log(pMax) - Math.log(pMin);
-  const y = p => 218 - (Math.log(p) - Math.log(pMin)) / dlog * 165;
-  const children = [draw('title', {}, 'Ciclo de refrigeración: presión absoluta y entalpía'),
-    draw('path', {d:'M72 27V244H587', stroke:'#839bb2', fill:'none'}),
-    draw('text', {x:78,y:19}, 'Presión absoluta · bar (log)'),
-    draw('text', {x:409,y:282}, 'Entalpía · kJ/kg')];
-  for (const pressure of [pMin, pMax]) {
-    children.push(draw('path', {d:'M72 '+y(pressure)+'H587',stroke:'#365069', 'stroke-dasharray': '5 5'}),
-      draw('text', {x:12,y:y(pressure)+4}, format.format(pressure)));
-  }
-  for (const h of [hMin, points[0][0], hMax]) {
-    children.push(draw('path', {d:'M'+x(h)+' 30V244',stroke:'#365069','stroke-dasharray':'5 5'}),
-      draw('text', {x:x(h),y:263,'text-anchor':'middle'}, format.format(h)));
-  }
-  const colors = ['#ffc379', '#ff9a7e', '#9baeff', '#58e3d3'];
-  points.forEach(([h, p], i) => {
-    const [hn, pn] = points[(i + 1) % points.length];
-    const sx=x(h), sy=y(p), ex=x(hn), ey=y(pn);
-    const theta=Math.atan2(ey-sy, ex-sx), mx=(sx+ex)/2, my=(sy+ey)/2;
-    children.push(draw('line', {x1:sx,y1:sy,x2:ex,y2:ey,stroke:colors[i],'stroke-width':4}),
-      draw('path', {d:'M'+(mx-9*Math.cos(theta-.55))+' '+(my-9*Math.sin(theta-.55))+'L'+mx+' '+my+'L'+(mx-9*Math.cos(theta+.55))+' '+(my-9*Math.sin(theta+.55)), fill:'none',stroke:colors[i],'stroke-width':3}));
-  });
-  points.forEach(([h,p], i) => {
-    const node = draw('circle',{cx:x(h),cy:y(p),r:6,fill:'#efffff'});
-    node.append(draw('title',{},'Estado '+(i+1)+': '+format.format(h)+' kJ/kg, '+format.format(p)+' bar'));
-    children.push(node,draw('text',{x:x(h)+9,y:y(p)-10},String(i+1)));
-  });
-  $('cycle-plot').replaceChildren(...children);
+  const panel=$('weekly-cycle');
+  panel.hidden=!points;
+  cyclePoints=points??[];
+  cycleFrame.replaceChildren();
+  $('cycle-state-rows').replaceChildren();
+  if(!points)return;
+  drawCycle();
 }
+
+function drawCycle() {
+  const ns='http://www.w3.org/2000/svg', graph=cycleFrame;
+  graph.replaceChildren();
+  const make=(tag,attrs,text,parent=graph)=>{
+    const node=document.createElementNS(ns,tag);
+    Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,value));
+    if(text)node.textContent=text;
+    parent.append(node);return node;
+  };
+  const {minH,maxH,minP,maxP,left,right,top,bottom}=scales;
+  const x=h=>left+(h-minH)/(maxH-minH)*(right-left);
+  const y=p=>bottom-Math.log(p/minP)/Math.log(maxP/minP)*(bottom-top);
+  const fmt=value=>format.format(Math.round(value*100)/100);
+  const inGrid=(h,p)=>h>=minH&&h<=maxH&&p>=minP&&p<=maxP;
+  const line=(x1,y1,x2,y2,stroke,width=1,parent=graph)=>make('line',{x1,y1,x2,y2,stroke,'stroke-width':width},null,parent);
+  const text=(word,x,y,anchor='start',tone='')=>make('text',{x,y,'text-anchor':anchor,class:tone},word);
+  make('title',{},'R134a: campana de saturación, calidad y ciclo en presión–entalpía');
+  for(const p of [.5,1,2,3,5,10,20,30,40,50]){
+    line(left,y(p),right,y(p),'#334a5c');
+    text(fmt(p),left-12,y(p)+4,'end');
+  }
+  for(const h of [120,160,200,240,280,320,360,400,440,480,520,560]){
+    line(x(h),top,x(h),bottom,'#273d50');
+    text(String(h),x(h),bottom+20,'middle');
+  }
+  text('Presión absoluta · bar (escala logarítmica)',left,25);
+  text('Entalpía específica h · kJ/kg',right,bottom+49,'end');
+  make('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'none',stroke:'#839bb2'});
+  const defs=make('defs',{});
+  const cp=make('clipPath',{id:'ph-limits'},null,defs);
+  make('rect',{x:left,y:top,width:right-left,height:bottom-top},null,cp);
+  const clipped=make('g',{'clip-path':'url(#ph-limits)'});
+  const liquid=r134aSaturation.map(([p,,hf])=>[x(hf),y(p)]);
+  const vapor=r134aSaturation.map(([p,,,hg])=>[x(hg),y(p)]);
+  const path=arr=>'M'+arr.map(pair=>pair.join(',')).join('L');
+  make('path',{d:path(liquid.concat(vapor.slice().reverse()))+'Z',fill:'#123442',opacity:'.76'},null,clipped);
+  for(const q of [.2,.4,.6,.8]){
+    const quality=r134aSaturation.map(([p,,hf,hg])=>[x(hf+q*(hg-hf)),y(p)]);
+    make('path',{d:path(quality),fill:'none',stroke:'#71bdbb','stroke-width':1.2,'stroke-dasharray':'5 4'},null,clipped);
+    text(fmt(q),quality[0][0],bottom-11,'middle','ph-quality');
+  }
+  for(const edge of [liquid,vapor])make('path',{d:path(edge),fill:'none',stroke:'#58ddcb','stroke-width':2.3},null,clipped);
+  text('Líquido',x(177),y(13),'middle','ph-quality');
+  text('Mezcla L–V',x(310),y(5),'middle','ph-quality');
+  text('Vapor',x(483),y(13),'middle','ph-quality');
+  for(const [i,[h,p]] of cyclePoints.entries()){
+    const [hn,pn]=cyclePoints[(i+1)%cyclePoints.length];
+    const sx=x(h),sy=y(p),ex=x(hn),ey=y(pn);
+    const color=['#ffbe79','#ff9481','#c3b1ff','#a5ee94'][i];
+    line(sx,sy,ex,ey,color,3.2,clipped);
+    const theta=Math.atan2(ey-sy,ex-sx), mx=(sx+ex)/2,my=(sy+ey)/2;
+    for(const side of [-.52,.52])line(mx-9*Math.cos(theta+side),my-9*Math.sin(theta+side),mx,my,color,2.5,clipped);
+    if(inGrid(h,p)){
+      make('circle',{cx:sx,cy:sy,r:6,fill:'#f8ffff',stroke:'#102638','stroke-width':2},null,clipped);
+      text(String(i+1),sx+10,sy-10);
+    }
+  }
+  const pressure=$('mollier-p').valueAsNumber, enthalpy=$('mollier-h').valueAsNumber;
+  const read=classifyR134a(pressure,enthalpy);
+  if(inGrid(enthalpy,pressure)){
+    const px=x(enthalpy),py=y(pressure);
+    line(left,py,px,py,'#ffcf74',1.4,clipped);line(px,bottom,px,py,'#ffcf74',1.4,clipped);
+    make('circle',{cx:px,cy:py,r:7,fill:'#ffcf74',stroke:'#091521','stroke-width':2},null,clipped);
+  }
+  $('mollier-readout').textContent=read.region+
+    (read.quality===undefined?'':' · Calidad x = '+fmt(read.quality))+
+    (read.t===undefined?'':' · T de saturación a esa presión ≈ '+fmt(read.t)+' °C · h líquido/vapor saturado: '+fmt(read.hf)+' / '+fmt(read.hg)+' kJ/kg');
+  $('cycle-state-rows').replaceChildren(...cyclePoints.map(([h,p],i)=>{
+    const row=item('tr'),name=item('th',stateNames[i]),state=classifyR134a(p,h);
+    name.scope='row';
+    row.append(name,item('td',fmt(p)),item('td',fmt(h)),item('td',state.region+(state.quality===undefined?'':' · x ≈ '+fmt(state.quality))));
+    return row;
+  }));
+  $('cycle-extents').textContent=cyclePoints.every(([h,p])=>inGrid(h,p))?'':'Hay estados del ejercicio fuera de la escala visible. Sus valores figuran en la tabla.';
+  probeCoordinates=(clientX,clientY)=>{
+    const point=graph.createSVGPoint();point.x=clientX;point.y=clientY;
+    const m=graph.getScreenCTM();if(!m)return;
+    const hit=point.matrixTransform(m.inverse());
+    if(hit.x<left||hit.x>right||hit.y<top||hit.y>bottom)return;
+    $('mollier-h').value=(minH+(hit.x-left)/(right-left)*(maxH-minH)).toFixed(2);
+    $('mollier-p').value=(minP*Math.exp((bottom-hit.y)/(bottom-top)*Math.log(maxP/minP))).toFixed(3);
+    drawCycle();
+  };
+}
+cycleFrame.addEventListener('click',e=>probeCoordinates?.(e.clientX,e.clientY));
+[$('mollier-p'),$('mollier-h')].forEach(control=>control.addEventListener('input',()=>{if(cyclePoints.length)drawCycle();}));
 
 function calculate() {
   const values = inputs.map(input => input.valueAsNumber);
@@ -445,7 +501,7 @@ function error(message) {
 }
 
 $('chart-apply').addEventListener('click', () => {
-  if (current !== 2) return;
+  if (activity.type !== 'humidifier') return;
   const chartValues = [$('chart-x'),$('chart-y'),$('chart-pressure')].map(control => control.value);
   inputs.forEach((input,i) => { input.value=chartValues[i]; });
   calculate();
@@ -492,7 +548,7 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('weekly-brief').textContent = activity.brief;
   const [walkthrough, goal] = activity.instructions ?? howTo[activity.type] ?? ['Inspecciona el equipo principal y sus corrientes.','Calcula los resultados del balance con los datos indicados.'];
   $('weekly-problem').textContent = activity.brief + ' ' + goal + ' Usa como punto de partida los valores de la tabla.';
-  $('weekly-controls').textContent = 'Pulsa Iniciar flujo, gira la maqueta y selecciona una unidad para inspeccionarla. ' + walkthrough;
+  $('weekly-controls').textContent = 'Pulsa Iniciar flujo, gira la vista 3D y selecciona una unidad para inspeccionarla. ' + walkthrough;
   $('weekly-experiment').textContent = 'Cambia una entrada a la vez, sigue el diagrama y compara con el caso inicial usando Restablecer.';
   $('weekly-formula').textContent = activity.formula;
   $('weekly-note').textContent = activity.source || (activity.provisional
@@ -568,7 +624,7 @@ $('count').textContent = available.length;
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs').then(module => {
+import('./src/vista 3Ds.mjs').then(module => {
   plant = module;
   plant.updatePlant(activity);
   calculate();
