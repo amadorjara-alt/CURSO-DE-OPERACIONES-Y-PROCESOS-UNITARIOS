@@ -750,3 +750,152 @@ export const scenarios = lessons.map((lesson, index) => {
   }[index];
   return alternatives ? { ...lesson, cases: [lesson, ...alternatives] } : lesson;
 });
+
+
+// Lesson notes indexed by the original week number.
+export const weeklyTheory = [
+  [
+    "Operaciones y procesos industriales",
+    "Una operación unitaria modifica propiedades físicas como el tamaño, la temperatura o la composición de una mezcla. Un proceso industrial encadena operaciones y puede incluir reacciones. La frontera indica qué equipos quedan dentro del análisis.",
+    "dM/dt = Σṁe − Σṁs   ṁentrada = ṁproducto + ṁmermas",
+    "M en kg. Los caudales se expresan en kg/s o kg/h sobre una misma base.",
+    [
+      "Dibuja los bloques en el orden del proceso.",
+      "Identifica la alimentación, el producto y las mermas que cruzan la frontera.",
+      "Si el inventario es constante, comprueba que entradas y salidas coincidan."
+    ]
+  ],
+  [
+    "Combustión y eficiencia",
+    "El poder calorífico inferior (PCI) toma el agua producida por la combustión como vapor. La eficiencia indica qué parte de esa energía llega al uso previsto. Para el balance de masa, el aire también cuenta como corriente de entrada.",
+    "P_comb = ṁcomb · PCI   η = P_útil/P_comb   ṁcomb + ṁaire = ṁgases",
+    "ṁ en kg/s y PCI en kJ/kg dan kW. Con kg/h y MJ/kg, divide el producto entre 3,6. El balance de gases supone régimen estacionario y ausencia de residuos sólidos.",
+    [
+      "Elige una base de PCI y convierte las unidades.",
+      "Calcula la potencia de entrada a partir del consumo.",
+      "Aplica la eficiencia y obtiene las pérdidas por diferencia."
+    ]
+  ],
+  [
+    "Vapor y aire húmedo",
+    "La humedad relativa compara la presión del vapor con la de saturación a la misma temperatura. La razón de humedad se expresa por masa de aire seco, mientras que la humedad absoluta aquí se expresa por volumen de mezcla. En un calentamiento sensible, ω permanece constante si no entra ni sale agua.",
+    "φ = p_v/p_sat   ω = 0,622p_v/(P−p_v)   h = 1,006T + ω(2501 + 1,86T)   ρ_v = ω/v",
+    "Presiones absolutas en kPa, T en °C, ω en kg/kg de aire seco, h en kJ/kg de aire seco y v en m³/kg de aire seco.",
+    [
+      "Fija la presión y ubica el punto mediante el bulbo seco y la humedad relativa.",
+      "Lee ω y h. Si comparas dos corrientes, conserva por separado el aire seco y el agua.",
+      "En un lote de agua que hierve, suma el calor sensible y el calor latente."
+    ]
+  ],
+  [
+    "Balance de masa sin reacción",
+    "En estado estacionario no cambia el inventario. En un mezclador, separador o derivación se conserva tanto la masa total como la de cada componente. Una corriente interna cambia de sentido o se divide sin cruzar necesariamente la frontera global.",
+    "Σṁe = Σṁs   Σṁe x_e = Σṁs x_s",
+    "ṁ en kg/h o kg/s y x como fracción másica. Convierte, por ejemplo, 10 % en 0,10.",
+    [
+      "Elige el componente que permite cerrar el problema.",
+      "Aplica el balance total y el de componente para calcular los caudales o composiciones desconocidos.",
+      "En una derivación, haz un balance en el divisor y otro en el mezclador final."
+    ]
+  ],
+  [
+    "Balances con reacción",
+    "El avance de reacción relaciona el consumo y la formación de especies mediante los coeficientes estequiométricos. El reactivo limitante fija el avance máximo. Una reacción conserva la masa global, aunque pueda cambiar el número total de moles.",
+    "ṅ_i,s = ṅ_i,e + ν_i ξ̇   X_A = (ṅ_A,e − ṅ_A,s)/ṅ_A,e",
+    "ṅ y ξ̇ en mol/s. ν es negativo para reactivos y positivo para productos.",
+    [
+      "Balancea primero la ecuación química.",
+      "Divide la alimentación de cada reactivo entre su coeficiente para hallar el limitante.",
+      "Aplica la conversión al avance máximo. Conserva los inertes y calcula los flujos de salida."
+    ]
+  ],
+  [
+    "Primera ley y balance de energía",
+    "El calor y el trabajo cruzan la frontera del sistema. En un calentador continuo, la energía transportada por el fluido se calcula con entalpía. Si los cambios de velocidad y altura son pequeños, el aumento de entalpía domina el balance.",
+    "dE/dt = Q̇ − Ẇ + Σṁe θe − Σṁs θs   θ = h + v²/2 + gz   Q̇ = ṁ c_p (T_s−T_e)",
+    "Usa una base energética común: v²/2 y gz suelen obtenerse en J/kg. Con ṁ en kg/s y cp en kJ/(kg·K), el calor sensible resulta en kW.",
+    [
+      "Dibuja las corrientes de materia, calor y trabajo.",
+      "Indica el signo del trabajo y los términos despreciados.",
+      "Calcula el cambio de entalpía. Si hay pérdidas, distingue el calor al fluido de la potencia suministrada."
+    ]
+  ],
+  [
+    "Balances combinados",
+    "En un evaporador se conserva el soluto no volátil, mientras que parte del solvente sale como vapor. El balance de masa determina cuánto se evapora y el de energía estima el calor necesario. En circuitos con recirculación, el retorno cambia el caudal de los equipos y la purga cruza la frontera global.",
+    "F = L + V   F x_F = L x_L   Q̇_lat = ṁ_V λ   F_fresca = P + V_purga",
+    "F, L y V como caudales de masa. Para la carga latente, λ en kJ/kg y ṁV en kg/s producen kW.",
+    [
+      "Resuelve primero la masa total y los sólidos o el componente elegido.",
+      "Usa la masa evaporada en el balance térmico. La carga latente por sí sola excluye el calentamiento sensible.",
+      "En un lazo, elige una frontera que deje el retorno dentro y comprueba el balance global."
+    ]
+  ],
+  null,
+  [
+    "Continuidad y pérdidas de carga",
+    "La continuidad relaciona densidad, velocidad y área. Reynolds compara la inercia con la viscosidad. En tuberías, el factor de Darcy depende del régimen y, en flujo turbulento, de la rugosidad relativa. Moody muestra esa relación.",
+    "ṁ = ρAv   Re = ρvD/μ   Δp = f(L/D)ρv²/2",
+    "ρ en kg/m³, v en m/s, μ en Pa·s y longitudes en m. Δp resulta en Pa. El factor f es de Darcy.",
+    [
+      "Convierte la viscosidad y la rugosidad a unidades coherentes.",
+      "Calcula Re y ε/D. Lee o estima f según el régimen.",
+      "Calcula la pérdida en el tramo y distingue las pérdidas por accesorios en un balance de Bernoulli."
+    ]
+  ],
+  [
+    "Bombas, ventiladores y compresores",
+    "Una bomba añade energía a un líquido. Un ventilador mueve aire con un aumento de presión moderado, y un compresor requiere tener en cuenta la variación del estado del gas. La eficiencia y el factor de servicio cumplen funciones distintas en el dimensionamiento.",
+    "P_h = ρgQH   P_eje = P_h/η   P_vent = QΔp_t/η   r = P_2/P_1",
+    "Q volumétrico en m³/s, H en m, Δpt en Pa y potencia en W. La relación del compresor usa presiones absolutas.",
+    [
+      "Identifica qué equipo corresponde al fluido y al aumento de presión.",
+      "Calcula la potencia transferida al fluido o el salto de entalpía del gas.",
+      "Distingue el eje, el motor y el margen de servicio. Para varias etapas, compara con y sin enfriamiento intermedio."
+    ]
+  ],
+  [
+    "Conducción, convección y radiación",
+    "La conducción ocurre a través de un material, la convección intercambia calor entre una superficie y un fluido, y la radiación depende de la temperatura absoluta. En un intercambiador, las corrientes intercambian energía sin mezclarse en el modelo.",
+    "Q̇_cond = kAΔT/L   Q̇_conv = hAΔT   Q̇_rad = εσA(T_s⁴−T_ent⁴)   Q̇ = UAΔT_ml",
+    "k en W/(m·K), h y U en W/(m²·K). En radiación usa temperaturas en K. La potencia queda en W.",
+    [
+      "Identifica el mecanismo y los límites térmicos.",
+      "En una pared multicapa, suma las resistencias en serie.",
+      "En un intercambiador, vincula correctamente los extremos de ambas corrientes y calcula la diferencia media logarítmica."
+    ]
+  ],
+  [
+    "Secado y acondicionamiento de aire",
+    "En un secador se conserva la masa seca del producto y el agua pasa al aire. La humedad en base húmeda divide la masa de agua entre la masa total del sólido húmedo. Al enfriar aire por debajo de su rocío, se forma condensado.",
+    "m_s = m_i(1−X_i)   m_f = m_s/(1−X_f)   ṁ_agua = ṁ_as(ω_s−ω_e)   ΔḢ_aire = ṁ_as(h_s−h_e)",
+    "X en fracción másica base húmeda. ṁas en kg/s de aire seco, ω en kg de vapor/kg de aire seco y h en kJ/kg de aire seco.",
+    [
+      "Define qué se mantiene constante: sólidos secos o flujo de aire seco.",
+      "Balancea el agua y usa la carta para ubicar entrada y salida del aire.",
+      "Distingue el cambio de entalpía del aire de la carga total del secador, que puede incluir el sólido y las pérdidas."
+    ]
+  ],
+  [
+    "Separación y recuperación",
+    "El separador distribuye componentes entre corrientes. En destilación se aprovecha la volatilidad, en absorción el soluto pasa del gas al líquido y en filtración se retienen sólidos. En cristalización, la solubilidad de la solución de salida condiciona la formación de cristales.",
+    "F = P + R   F x_F = P x_P + R x_R   A = M + C + E   A x_A = M x_M + C",
+    "Usa caudales en kg/h y composiciones en fracción másica. En el modelo de cristalización, C es soluto puro y E es vapor de solvente.",
+    [
+      "Identifica el mecanismo y las corrientes pertinentes.",
+      "Elige un componente conservado y cierra los balances con las composiciones de las salidas.",
+      "Distingue la pureza del producto de la recuperación del componente de interés."
+    ]
+  ],
+  [
+    "Refrigeración por compresión",
+    "El mismo flujo de refrigerante recorre evaporador, compresor, condensador y válvula. En el diagrama presión–entalpía, la válvula se aproxima como isoentálpica. El COP relaciona el calor absorbido con la potencia de compresión.",
+    "h_4 = h_3   Q̇_e = ṁ(h_1−h_4)   Ẇ_c = ṁ(h_2−h_1)   Q̇_c = Q̇_e + Ẇ_c   COP = Q̇_e/Ẇ_c",
+    "h en kJ/kg, ṁ en kg/s, potencias en kW y presiones en bar absolutos. Usa una referencia de entalpía común para los cuatro estados.",
+    [
+      "Lee los estados 1 a 4 en el Mollier p–h del refrigerante.",
+      "Calcula la capacidad frigorífica, el trabajo de compresión y el calor rechazado.",
+      "Comprueba el balance del ciclo y calcula el COP. Revisa la región de fase de cada estado."
+    ]
+  ]
+];

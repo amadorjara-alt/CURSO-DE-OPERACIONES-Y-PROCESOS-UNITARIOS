@@ -147,3 +147,12 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 #weekly-balance-equations{max-width:900px;margin-inline:auto}
 
 .chart-abs{color:#f3a9d5}
+
+.lesson-theory{margin-top:16px;border-top:3px solid #43d9c7}
+.lesson-theory h3{font-size:clamp(19px,2.4vw,28px)}
+.lesson-theory h4{margin:14px 0 4px;color:#dfedf6}
+.lesson-theory p:not(.eyebrow),.lesson-theory li{max-width:84ch;color:#c5dce9}
+.lesson-theory li{padding-bottom:4px}
+.lesson-theory .equation-panel{max-width:900px}
+.lesson-exercises{margin-top:12px;border-left:3px solid #43d9c7}
+#weekly-exercises{scroll-margin-top:45px}

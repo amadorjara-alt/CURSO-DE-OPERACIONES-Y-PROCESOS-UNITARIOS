@@ -1,5 +1,5 @@
 import { byId as $, format } from './src/dom.mjs?v=20261206-5';
-import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-5';
+import { scenarios as lessons, weeklyTheory } from './src/simuladores.mjs?v=20261206-6';
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 
@@ -699,6 +699,16 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   panel.setAttribute('aria-labelledby','tab-semana-'+(index+1));
   $('s10-case').hidden = !cases;
   $('weekly-title').textContent = lesson.topic;
+  const [theoryTitle,concept,equations,units,method] = weeklyTheory[index];
+  $('lesson-week').textContent = 'Semana ' + (index+1);
+  $('lesson-theory-title').textContent = theoryTitle;
+  $('lesson-concept').textContent = concept;
+  showEquation($('lesson-equations'),equations);
+  $('lesson-units').textContent = units;
+  $('lesson-method').replaceChildren(...method.map(step => item('li',step)));
+  $('lesson-case-count').textContent = cases
+    ? cases.length + ' ejercicios interactivos · usa el selector para cambiar de caso.'
+    : '1 ejercicio interactivo · ajusta los datos y sigue el cálculo.';
   $('weekly-name').textContent = activity.name;
   $('weekly-brief').textContent = activity.brief;
   const [walkthrough, goal] = activity.instructions ?? howTo[activity.type] ?? ['Inspecciona el equipo principal y sus corrientes.','Calcula los resultados del balance con los datos indicados.'];
