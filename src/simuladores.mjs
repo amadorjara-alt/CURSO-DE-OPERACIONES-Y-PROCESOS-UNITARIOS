@@ -1,5 +1,5 @@
-import { humidity, friction, moistAirState } from './calculos.mjs?v=20261206-4';
-import { format } from './dom.mjs?v=20261206-4';
+import { humidity, friction, moistAirState } from './calculos.mjs?v=20261206-5';
+import { format } from './dom.mjs?v=20261206-5';
 
 const f = value => format.format(value);
 const field = (label, unit, value, min = 0, max = Infinity, step = 'any') =>
@@ -247,6 +247,7 @@ export const lessons = [
     solve([t, rh, p]) {
       const omega = humidity(t, rh, p) / 1000, state = moistAirState(t, omega, p);
       const metrics = [metric('Razón de humedad', omega * 1000, 'g/kg aire seco'),
+        metric('Humedad absoluta',state.absoluteHumidity*1000,'g/m³ de aire húmedo'),
         metric('Entalpía aproximada', state.h, 'kJ/kg aire seco'), metric('Bulbo húmedo aproximado',state.wet,'°C'),
         metric('Volumen específico',state.v,'m³/kg aire seco')];
       if (state.dew !== null) metrics.push(metric('Punto de rocío aproximado',state.dew,'°C'));

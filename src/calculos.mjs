@@ -34,7 +34,11 @@ export function moistAirState(t, omega, pressure = seaLevelPressure) {
     if (wetBulbHumidity(t, mid, pressure) > omega) upper = mid;
     else lower = mid;
   }
-  return { t, omega, relative: Math.min(100,relative), pv, dew, wet: (lower+upper)/2, h, v: moistAirVolume(t,omega,pressure) };
+  const v = moistAirVolume(t, omega, pressure);
+  const omegaSat = humidityRatio(ps, pressure);
+  return { t, omega, pressure, relative:Math.min(100,relative), pv, ps, dryPressure:pressure-pv,
+    dew, wet:(lower+upper)/2, h, v, omegaSat, saturation:omega/omegaSat,
+    absoluteHumidity:omega/v, specificHumidity:omega/(1+omega), moistDensity:(1+omega)/v, vaporDeficit:Math.max(0,ps-pv) };
 }
 
 

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { byId as $ } from './dom.mjs?v=20261206-4';
+import { byId as $ } from './dom.mjs?v=20261206-5';
 
 const frame = $('weekly-view');
 const selector = $('weekly-equipment');

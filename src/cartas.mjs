@@ -1,6 +1,6 @@
-import { byId as $, format } from './dom.mjs?v=20261206-4';
+import { byId as $, format } from './dom.mjs?v=20261206-5';
 import { friction, humidity, saturationPressure, humidityRatio, vaporPressure,
-  wetBulbHumidity, moistAirState, seaLevelPressure } from './calculos.mjs?v=20261206-4';
+  wetBulbHumidity, moistAirState, seaLevelPressure } from './calculos.mjs?v=20261206-5';
 
 const canvas = $('weekly-graph');
 const ctx = canvas.getContext('2d');
@@ -11,7 +11,7 @@ const W = 900, H = 520;
 const bounds = { left:86, right:820, top:38, bottom:450 };
 const omegaTop = .075;
 const palette = { bg:'#091925',grid:'#203b50',axes:'#8ba9bf',text:'#d7ebfa',cyan:'#50e3d2',warm:'#ffbd75',
-  humidity:'#5a9ee6',wet:'#7ed8a2',volume:'#b59eed',highlight:'#f6c97e' };
+  humidity:'#5a9ee6',wet:'#7ed8a2',volume:'#b59eed',absolute:'#f299ca',highlight:'#f6c97e' };
 let kind = 'moody', synced = [], segments = null, plot = null;
 const fmt = new Intl.NumberFormat('es-PE',{maximumFractionDigits:2});
 const lerp = (value, a, b, c, d) => c + (value-a)/(b-a)*(d-c);
@@ -148,6 +148,14 @@ function drawPsychrometric() {
       drawCurve(0,60,t=>inside(t,(volume*pressure/(.287042*(t+273.15))-1)/1.607858),palette.volume,1,[2,4],fmt.format(volume));
     }
   }
+  if($('chart-layer-abs').checked){
+    for(const grams of [5,10,15,20,30,40,50,60]){
+      drawCurve(0,60,t=>{
+        const partial=(grams/1000)*.461523*(t+273.15);
+        return inside(t,humidityRatio(partial,pressure));
+      },palette.absolute,1.2,[7,3],grams+' g/m³');
+    }
+  }
   const chartPoints=synced.flatMap(p=>{
     try { return [{...moistAirState(p.t,p.omega,pressure),label:p.label}]; } catch { return []; }
   });
@@ -178,10 +186,26 @@ function drawPsychrometric() {
     $('chart-value').textContent=omega>omegaTop?'El estado está por encima de la escala de humedad visible. Las propiedades calculadas aparecen abajo.':
       chartPoints.length===2?'A → B muestra el cambio del aire en el ejercicio. El punto dorado es tu lectura independiente.':
         'Proyecta el punto al eje horizontal para leer el bulbo seco y al eje derecho para leer la razón de humedad.';
-    values([['Humedad relativa',fmt.format(state.relative)+' %'],['Razón de humedad',fmt.format(omega*1000)+' g/kg aire seco'],
-      ['Entalpía',fmt.format(state.h)+' kJ/kg aire seco'],['Bulbo húmedo',fmt.format(state.wet)+' °C'],
-      ['Punto de rocío',state.dew===null?'—':fmt.format(state.dew)+' °C'],['Volumen específico',format.format(state.v)+' m³/kg aire seco'],
-      ...chartPoints.map(p=>['Estado '+p.label,fmt.format(p.t)+' °C · ω '+fmt.format(p.omega*1000)+' g/kg · h '+fmt.format(p.h)+' kJ/kg'])]);
+    values([
+      ['Bulbo seco',fmt.format(state.t)+' °C'],
+      ['Bulbo húmedo',fmt.format(state.wet)+' °C'],
+      ['Punto de rocío',state.dew===null?'—':fmt.format(state.dew)+' °C'],
+      ['Humedad relativa',fmt.format(state.relative)+' %'],
+      ['Humedad absoluta (masa de vapor por volumen)',fmt.format(state.absoluteHumidity*1000)+' g/m³ de aire húmedo'],
+      ['Razón de humedad ω',fmt.format(omega*1000)+' g/kg de aire seco'],
+      ['Humedad específica q',fmt.format(state.specificHumidity*1000)+' g/kg de aire húmedo'],
+      ['Razón de humedad a saturación',fmt.format(state.omegaSat*1000)+' g/kg de aire seco'],
+      ['Grado de saturación ω/ωsat',fmt.format(state.saturation*100)+' %'],
+      ['Presión atmosférica absoluta',fmt.format(state.pressure)+' kPa'],
+      ['Presión parcial de vapor',format.format(state.pv)+' kPa'],
+      ['Presión de vapor a saturación',format.format(state.ps)+' kPa'],
+      ['Presión parcial del aire seco',fmt.format(state.dryPressure)+' kPa'],
+      ['Déficit de presión de vapor',format.format(state.vaporDeficit)+' kPa'],
+      ['Entalpía',fmt.format(state.h)+' kJ/kg de aire seco'],
+      ['Volumen específico',format.format(state.v)+' m³/kg de aire seco'],
+      ['Densidad del aire húmedo',format.format(state.moistDensity)+' kg/m³'],
+      ...chartPoints.map(p=>['Estado '+p.label,fmt.format(p.t)+' °C · ω '+fmt.format(p.omega*1000)+' g/kg · h '+fmt.format(p.h)+' kJ/kg'])
+    ]);
   }else{
     $('chart-value').textContent='Usa una temperatura de 0 a 60 °C y una humedad relativa de 0 a 100 %.';
     values([]);
@@ -222,7 +246,7 @@ export function setChartCase(mode,{ point, airChart } = {}) {
   redraw();
 }
 
-[xInput,yInput,pressureInput,$('chart-layer-h'),$('chart-layer-wet'),$('chart-layer-v')].forEach(node=>node.addEventListener('input',redraw));
+[xInput,yInput,pressureInput,$('chart-layer-h'),$('chart-layer-wet'),$('chart-layer-v'),$('chart-layer-abs')].forEach(node=>node.addEventListener('input',redraw));
 pressureInput.addEventListener('input',()=>{
   // The learner can inspect a new chart pressure independently of the exercise points.
   synced=[];

@@ -1,7 +1,7 @@
-import { byId as $, format } from './src/dom.mjs?v=20261206-4';
-import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-4';
-import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-4';
-import { setChartCase } from './src/cartas.mjs?v=20261206-4';
+import { byId as $, format } from './src/dom.mjs?v=20261206-5';
+import { scenarios as lessons } from './src/simuladores.mjs?v=20261206-5';
+import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
+import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 
 const tabs = $('weekly-tabs');
 const panel = $('weekly-work');
@@ -479,6 +479,7 @@ $('intro-range').addEventListener('input', e => {
 function setSessionCharts(kind) {
   $('cartas-ingenieria').hidden = !kind;
   $('chart-enthalpy-note').hidden = kind !== 'air';
+  $('chart-humidity-note').hidden = kind !== 'air';
   $('chart-apply').hidden = activity.type !== 'humidifier';
   if (!kind) return;
   const moody = kind === 'moody';
@@ -778,7 +779,7 @@ $('count').textContent = available.length;
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261206-4').then(module => {
+import('./src/maquetas.mjs?v=20261206-5').then(module => {
   plant = module;
   plant.updatePlant(activity);
   calculate();
