@@ -1,0 +1,6 @@
+#semanas select{background:#091521;color:#eaf3fa;border:1px solid #486177;border-radius:7px;padding:9px;max-width:100%}
+#weekly-view{min-height:320px}
+#weekly-view canvas{display:block;max-width:100%;touch-action:none}
+#weekly-graph{display:block;width:100%;height:auto}
+#semanas .work{margin-top:16px}
+#weekly-work[hidden]{display:none}
