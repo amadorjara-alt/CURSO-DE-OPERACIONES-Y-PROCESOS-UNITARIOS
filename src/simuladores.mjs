@@ -1,0 +1,304 @@
+import { humidity, friction } from './calculos.mjs';
+import { format } from './dom.mjs';
+
+const f = value => format.format(value);
+const field = (label, unit, value, min = 0, max = Infinity, step = 'any') =>
+  ({ label, unit, value, min, max, step });
+const positive = (label, unit, value) => field(label, unit, value, 0.000001);
+const percent = (label, value) => field(label, '%', value, 0, 100);
+const metric = (label, value, unit) => ({ label, value, unit });
+const answer = (metrics, steps, streams = [], cycle = null) => ({ metrics, steps, streams, cycle });
+const match = (name, detail, type) => ({ name, detail, type });
+
+export const pumpCases = [
+  {
+    name: 'Bomba centrífuga', type: 'pump', source: 'S10 · diapositiva 26',
+    brief: 'Dimensiona la potencia del motor para impulsar agua en el sistema de la diapositiva.',
+    inputs: [positive('Caudal de agua', 'm³/h', 50), positive('Altura manométrica', 'm', 23),
+      field('Rendimiento', '%', 72, 1, 100), field('Factor de servicio', '—', 1.15, 1)],
+    formula: 'Pₕ = ρgQH     Pₑⱼₑ = Pₕ/η     Pmotor = Pₑⱼₑ · FS',
+    check: 'En los datos base la diapositiva selecciona un motor comercial de 5,5 kW.',
+    solve([q, h, efficiency, service]) {
+      const flow = q / 3600, hydraulic = 1000 * 9.81 * flow * h / 1000;
+      const shaft = hydraulic / (efficiency / 100);
+      return answer([metric('Potencia hidráulica', hydraulic, 'kW'), metric('Potencia en el eje', shaft, 'kW'), metric('Motor mínimo por cálculo', shaft * service, 'kW')],
+        ['Convierte el caudal: ' + f(q) + ' ÷ 3600 = ' + f(flow) + ' m³/s.',
+         'Sustituye ρ = 1000 kg/m³ y g = 9,81 m/s². Pₕ = 1000 · 9,81 · ' + f(flow) + ' · ' + f(h) + ' ÷ 1000 = ' + f(hydraulic) + ' kW.',
+         'Divide por η = ' + f(efficiency / 100) + ' y aplica el factor de servicio ' + f(service) + '.'],
+        ['Agua · ' + f(q) + ' m³/h', 'Motor · ' + f(shaft * service) + ' kW', 'Altura añadida · ' + f(h) + ' m']);
+    }
+  },
+  {
+    name: 'Ventilador centrífugo', type: 'fan', source: 'S10 · diapositiva 27',
+    brief: 'Suma las presiones estática y dinámica para estimar la potencia del ventilador.',
+    inputs: [positive('Caudal de aire', 'm³/h', 10000), field('Presión estática', 'Pa', 250),
+      field('Velocidad del aire', 'm/s', 8), field('Rendimiento', '%', 68, 1, 100), field('Factor de servicio', '—', 1.2, 1)],
+    formula: 'ΔPt = ΔPe + ρv²/2     Pₑⱼₑ = QΔPt/η     Pmotor = Pₑⱼₑ · FS',
+    check: 'Para el caso base, la diapositiva selecciona un motor comercial de 1,5 kW.',
+    solve([q, pressure, v, efficiency, service]) {
+      const dynamic = 1.2 * v ** 2 / 2, total = pressure + dynamic;
+      const shaft = q / 3600 * total / (efficiency / 100) / 1000;
+      return answer([metric('Presión total', total, 'Pa'), metric('Potencia en el eje', shaft, 'kW'), metric('Motor mínimo por cálculo', shaft * service, 'kW')],
+        ['Con ρ = 1,2 kg/m³, ΔPd = 1,2 · ' + f(v) + '² ÷ 2 = ' + f(dynamic) + ' Pa.',
+         'Suma ΔPt = ' + f(pressure) + ' + ' + f(dynamic) + ' = ' + f(total) + ' Pa.',
+         'Multiplica por Q = ' + f(q / 3600) + ' m³/s, divide por η = ' + f(efficiency / 100) + ' y aplica FS = ' + f(service) + '.'],
+        ['Aire · ' + f(q) + ' m³/h', 'Ventilador · ' + f(shaft) + ' kW', 'ΔPt · ' + f(total) + ' Pa']);
+    }
+  },
+  {
+    name: 'Compresor de tornillo', type: 'screw', source: 'S10 · diapositiva 28',
+    brief: 'Estima la potencia de compresión politrópica usando presiones absolutas.',
+    inputs: [positive('Caudal normal', 'Nm³/h', 100), field('Relación P₂/P₁', '—', 7, 1),
+      positive('Temperatura de entrada', 'K', 293), field('Exponente politrópico', '—', 1.3, 1.01, 1.67),
+      field('Rendimiento mecánico', '%', 85, 1, 100)],
+    formula: 'Pₑⱼₑ = ṁ · [n/(n−1)] · R · T₁ · [(P₂/P₁)^((n−1)/n) − 1] / η',
+    check: 'La diapositiva reporta 22 kW para el caso base. Al evaluar la ecuación con los datos indicados se obtiene otro valor.',
+    solve([qn, ratio, t, n, efficiency]) {
+      const mass = qn * 1.2 / 3600;
+      const gasPower = mass * n / (n - 1) * 287 * t * (ratio ** ((n - 1) / n) - 1) / 1000;
+      return answer([metric('Flujo másico', mass, 'kg/s'), metric('Potencia al gas', gasPower, 'kW'), metric('Potencia en el eje', gasPower / (efficiency / 100), 'kW')],
+        ['Usa la densidad de la diapositiva: ṁ = ' + f(qn) + ' · 1,2 ÷ 3600 = ' + f(mass) + ' kg/s.',
+         'Sustituye R = 287 J/(kg·K), T₁ = ' + f(t) + ' K, n = ' + f(n) + ' y P₂/P₁ = ' + f(ratio) + '.',
+         'Divide los ' + f(gasPower) + ' kW por η = ' + f(efficiency / 100) + '.'],
+        ['Aire · ' + f(mass) + ' kg/s', 'Compresión politrópica', 'P₂/P₁ · ' + f(ratio)]);
+    }
+  }
+];
+
+export const lessons = [
+  {
+    topic: 'Introducción al curso · operaciones unitarias y procesos industriales',
+    cases: [
+      {
+        name: 'Línea de procesamiento de quinua', type: 'quinoa',
+        source: 'Sesión 01 · p. 40. Etapas de la clase con caudales y rendimientos de práctica.',
+        brief: 'Recorre una planta agroalimentaria y reconoce el mecanismo predominante de cada operación.',
+        routeNames: ['Limpieza', 'Acondicionamiento', 'Secado', 'Molienda'],
+        inputs: [positive('Alimentación de quinua', 'kg/h', 1000), percent('Merma en limpieza', 3),
+          percent('Merma neta en acondicionamiento', 2), percent('Merma por agua evaporada', 8), percent('Merma en molienda', 1)],
+        formula: 'ṁᵢ = ṁᵢ₋₁(1 − mᵢ)     Rendimiento global = ṁproducto / ṁentrada',
+        check: 'Identifica qué etapas son mecánicas y cuál es térmica. Aumenta la merma de secado y sigue el efecto hasta la salida.',
+        solve([feed, ...losses]) {
+          const stages = ['Limpieza', 'Acondicionamiento', 'Secado', 'Molienda'];
+          let out = feed;
+          const flows = losses.map(loss => (out *= 1 - loss / 100));
+          return answer([metric('Producto final', out, 'kg/h'), metric('Merma total', feed - out, 'kg/h'), metric('Rendimiento global', out / feed * 100, '%')],
+            stages.map((name, i) => name + ': ' + f(i ? flows[i - 1] : feed) + ' · (1 − ' + f(losses[i] / 100) + ') = ' + f(flows[i]) + ' kg/h.'),
+            flows.map(flow => 'Salida · ' + f(flow) + ' kg/h'));
+        }
+      },
+      {
+        name: 'Integración térmica en refinería', type: 'exchanger',
+        source: 'Sesión 01 · p. 43. El ejemplo reporta 35 % de reducción. La potencia inicial es un dato de práctica.',
+        brief: 'Compara la demanda de servicios de una planta antes y después de integrar su red de intercambiadores.',
+        inputs: [positive('Potencia de servicios sin integración', 'kW', 1000), percent('Reducción en la demanda', 35)],
+        formula: 'Pahorro = Pbase · r     Pintegrada = Pbase − Pahorro',
+        check: 'Compara los balances del sistema para reducciones de 0 %, 35 % y 50 %.',
+        solve([base, reduction]) {
+          const saved = base * reduction / 100;
+          return answer([metric('Ahorro de servicios', saved, 'kW'), metric('Demanda tras integración', base - saved, 'kW')],
+            ['Convierte el porcentaje en fracción: ' + f(reduction / 100) + '.',
+             'Multiplica los ' + f(base) + ' kW de demanda base por la fracción de ahorro.',
+             'Resta ' + f(saved) + ' kW de la demanda base para comparar ambos diseños.'],
+            ['Servicios base · ' + f(base) + ' kW', 'Ahorro · ' + f(saved) + ' kW', 'Demanda final · ' + f(base - saved) + ' kW']);
+        }
+      }
+    ]
+  },
+  {
+    topic: 'Combustibles, poder calorífico y eficiencia', name: 'Caldera', type: 'boiler',
+    brief: 'Separa la potencia que aporta el combustible, el calor útil y las pérdidas.',
+    inputs: [positive('Consumo de combustible', 'kg/h', 80), positive('Poder calorífico inferior', 'MJ/kg', 42), percent('Eficiencia referida al PCI', 85)],
+    formula: 'Pcomb = ṁ · PCI / 3,6     Pútil = ηPcomb     Ppérdida = Pcomb − Pútil',
+    check: 'Reduce la eficiencia y observa cómo se reparte la misma potencia de combustible.',
+    solve([mass, pci, efficiency]) {
+      const input = mass * pci / 3.6, useful = input * efficiency / 100;
+      return answer([metric('Potencia del combustible', input, 'kW'), metric('Potencia útil', useful, 'kW'), metric('Pérdidas', input - useful, 'kW')],
+        ['Multiplica ' + f(mass) + ' kg/h por ' + f(pci) + ' MJ/kg y divide por 3,6 para pasar de MJ/h a kW.',
+         'Aplica el rendimiento del ' + f(efficiency) + ' % a la potencia de entrada.',
+         'Resta la potencia útil de la potencia del combustible.'],
+        ['Combustible · ' + f(input) + ' kW', 'Caldera', 'Útil · ' + f(useful) + ' kW · Pérdidas · ' + f(input - useful) + ' kW']);
+    }
+  },
+  {
+    topic: 'Energía, vapor y humedad', name: 'Cámara de aire húmedo', type: 'humidifier', chart: 'air',
+    brief: 'Estima la razón de humedad y la entalpía a partir del bulbo seco y la humedad relativa.',
+    inputs: [field('Temperatura de bulbo seco', '°C', 25, 0, 40), percent('Humedad relativa', 50)],
+    formula: 'pv = φ · psat(T)     ω = 0,622pv/(P − pv)     h ≈ 1,006T + ω(2501 + 1,86T)',
+    check: 'Con la temperatura fija, aumenta la humedad relativa y sigue el punto en la carta.',
+    solve([t, rh]) {
+      const omega = humidity(t, rh) / 1000, h = 1.006 * t + omega * (2501 + 1.86 * t);
+      return answer([metric('Razón de humedad', omega * 1000, 'g/kg aire seco'), metric('Entalpía aproximada', h, 'kJ/kg aire seco')],
+        ['Obtén la presión parcial del vapor multiplicando la presión de saturación a ' + f(t) + ' °C por φ = ' + f(rh / 100) + '.',
+         'Calcula ω tomando P = 101,325 kPa.',
+         'Usa ω = ' + f(omega) + ' kg/kg de aire seco en la ecuación de entalpía.'],
+        ['Aire · ' + f(t) + ' °C', 'Estado · ' + f(rh) + ' % HR', 'ω · ' + f(omega * 1000) + ' g/kg']);
+    }
+  },
+  {
+    topic: 'Balance de masa', name: 'Mezclador de dos corrientes', type: 'mixer',
+    brief: 'Mezcla dos corrientes de distinta concentración y verifica el balance de soluto.',
+    inputs: [positive('Corriente A', 'kg/h', 120), percent('Soluto en A', 10), positive('Corriente B', 'kg/h', 80), percent('Soluto en B', 30)],
+    formula: 'ṁS = ṁA + ṁB     ṁsoluto = ṁA xA + ṁB xB     xS = ṁsoluto / ṁS',
+    check: 'Asigna la misma concentración a ambas entradas. Verifica que la mezcla conserve esa concentración.',
+    solve([a, xa, b, xb]) {
+      const total = a + b, solute = (a * xa + b * xb) / 100;
+      return answer([metric('Caudal mezclado', total, 'kg/h'), metric('Soluto en la salida', solute, 'kg/h'), metric('Concentración final', solute / total * 100, '%')],
+        ['Suma las entradas: ' + f(a) + ' + ' + f(b) + ' = ' + f(total) + ' kg/h.',
+         'Suma los aportes de soluto: ' + f(a * xa / 100) + ' + ' + f(b * xb / 100) + ' = ' + f(solute) + ' kg/h.',
+         'Divide el soluto entre la masa total y multiplica por 100.'],
+        ['A · ' + f(a) + ' kg/h · B · ' + f(b) + ' kg/h', 'Mezcla', 'Salida · ' + f(total) + ' kg/h']);
+    }
+  },
+  {
+    topic: 'Balance de masa con reacción química', name: 'Reactor para A + B → C', type: 'reactor',
+    brief: 'Identifica el reactivo limitante y calcula las corrientes de salida para una reacción 1:1:1.',
+    inputs: [positive('Alimentación de A', 'mol/s', 10), positive('Alimentación de B', 'mol/s', 8), percent('Conversión del limitante', 75)],
+    formula: 'ξ = X · min(ṅA,0, ṅB,0)     ṅi,s = ṅi,0 + νi ξ',
+    check: 'Intercambia las alimentaciones de A y B y observa qué reactivo pasa a ser limitante.',
+    solve([a, b, conversion]) {
+      const ext = Math.min(a, b) * conversion / 100, limiter = a === b ? 'mezcla estequiométrica' : a < b ? 'A' : 'B';
+      return answer([metric('A sin reaccionar', a - ext, 'mol/s'), metric('B sin reaccionar', b - ext, 'mol/s'), metric('C producido', ext, 'mol/s')],
+        ['Compara las alimentaciones con sus coeficientes estequiométricos. Resultado: ' + limiter + '.',
+         'Multiplica el máximo avance por ' + f(conversion / 100) + '. ξ = ' + f(ext) + ' mol/s.',
+         'Resta ξ a A y B. Agrega ξ a C, suponiendo que C no entra con la alimentación.'],
+        ['A · ' + f(a) + ' mol/s · B · ' + f(b) + ' mol/s', 'Reactor · ξ = ' + f(ext) + ' mol/s', 'C · ' + f(ext) + ' mol/s']);
+    }
+  },
+  {
+    topic: 'Balance de energía', name: 'Calentador de agua', type: 'heater',
+    brief: 'Calcula el calor sensible y la potencia requerida con una eficiencia de calentamiento dada.',
+    inputs: [positive('Flujo de agua', 'kg/s', 2), field('Temperatura de entrada', '°C', 20, 0, 95),
+      field('Temperatura de salida', '°C', 40, 0, 95), field('Eficiencia del calentador', '%', 90, 1, 100)],
+    formula: 'Q̇ = ṁcp(Ts − Te)     Pentrada = Q̇/η     cp ≈ 4,18 kJ/(kg·K)',
+    check: 'Duplica el flujo sin cambiar temperaturas y comprueba cómo cambia la potencia.',
+    solve([mass, te, ts, efficiency]) {
+      if (ts < te) throw Error('La salida debe ser igual o más caliente que la entrada para este modelo de calentador.');
+      const delta = ts - te, heat = mass * 4.18 * delta;
+      return answer([metric('Aumento térmico', delta, 'K'), metric('Calor sensible', heat, 'kW'), metric('Potencia de entrada', heat / (efficiency / 100), 'kW')],
+        ['Calcula ΔT = ' + f(ts) + ' − ' + f(te) + ' = ' + f(delta) + ' K.',
+         'Multiplica ' + f(mass) + ' kg/s · 4,18 kJ/(kg·K) · ' + f(delta) + ' K.',
+         'Divide el calor sensible por la eficiencia en fracción.'],
+        ['Agua · ' + f(te) + ' °C', 'Calor al fluido · ' + f(heat) + ' kW', 'Agua · ' + f(ts) + ' °C']);
+    }
+  },
+  {
+    topic: 'Balances combinados de masa y energía', name: 'Evaporador de concentración', type: 'evaporator',
+    brief: 'Cierra el balance de sólidos antes de estimar la carga térmica de evaporación.',
+    inputs: [positive('Alimentación', 'kg/h', 1000), field('Sólidos en alimentación', '%', 10, 0.01, 100), field('Sólidos en concentrado', '%', 20, 0.01, 100),
+      positive('Calor latente', 'kJ/kg', 2257)],
+    formula: 'ṁF xF = ṁC xC     ṁV = ṁF − ṁC     Q̇lat = ṁV λ / 3600',
+    check: 'Aumenta la concentración objetivo y observa cuánta agua adicional se evapora.',
+    solve([feed, xf, xc, latent]) {
+      if (xc < xf) throw Error('La concentración objetivo debe ser al menos la de la alimentación.');
+      const concentrate = feed * xf / xc, vapor = feed - concentrate;
+      return answer([metric('Concentrado', concentrate, 'kg/h'), metric('Vapor de agua', vapor, 'kg/h'), metric('Carga latente', vapor * latent / 3600, 'kW')],
+        ['Supón sólidos no volátiles. Entran ' + f(feed * xf / 100) + ' kg/h de sólidos.',
+         'Divide la masa de sólidos por xC = ' + f(xc / 100) + ' para hallar el concentrado.',
+         'Resta concentrado a la alimentación. Multiplica el vapor por λ y divide por 3600. Se excluye el calentamiento sensible.'],
+        ['Alimento · ' + f(feed) + ' kg/h', 'Vapor · ' + f(vapor) + ' kg/h', 'Concentrado · ' + f(concentrate) + ' kg/h']);
+    }
+  },
+  null, // La semana 8 no forma parte del curso.
+  {
+    topic: 'Transporte de fluidos', name: 'Tubería con pérdidas', type: 'pipe', chart: 'moody',
+    brief: 'Calcula Reynolds, lee el factor de Darcy y estima la caída de presión por fricción.',
+    inputs: [positive('Velocidad media', 'm/s', 2), positive('Diámetro interior', 'm', 0.05), positive('Longitud', 'm', 30),
+      field('Rugosidad absoluta', 'mm', 0.045), positive('Densidad', 'kg/m³', 1000), positive('Viscosidad dinámica', 'mPa·s', 1)],
+    formula: 'Re = ρvD/μ     ε/D = εm/D     ΔP = f(L/D)(ρv²/2)',
+    check: 'Aumenta la rugosidad y compara el factor de Darcy y la caída de presión en régimen turbulento.',
+    solve([v, d, length, eps, rho, mu]) {
+      const re = rho * v * d / (mu / 1000), ratio = eps / 1000 / d;
+      if (ratio > 0.05) throw Error('Usa una rugosidad relativa de hasta 0,05 para este modelo.');
+      const factor = friction(re, ratio);
+      const values = [metric('Reynolds', re, '—'), metric('Rugosidad relativa', ratio, '—')];
+      const steps = ['Convierte μ de mPa·s a Pa·s y ε de mm a m.',
+        'Calcula Re = ' + f(re) + ' y ε/D = ' + f(ratio) + '.'];
+      if (!Number.isFinite(factor)) {
+        steps.push('El régimen está en transición. Este modelo no asigna un factor de Darcy ni una caída de presión.');
+        return { ...answer(values, steps, ['Entrada', 'Régimen de transición', 'Salida']), chartPoint: [re, ratio] };
+      }
+      const dp = factor * length / d * rho * v ** 2 / 2000;
+      values.push(metric('Factor de Darcy', factor, '—'), metric('Caída de presión', dp, 'kPa'));
+      steps.push(re < 2300 ? 'En régimen laminar usa f = 64/Re.' : 'En régimen turbulento estima f con Haaland y ubica el punto en Moody.');
+      steps.push('Sustituye f en Darcy–Weisbach y divide por 1000 para expresar ΔP en kPa.');
+      return { ...answer(values, steps, ['Líquido · ' + f(v) + ' m/s', 'Tramo recto · ' + f(length) + ' m', 'Pérdida · ' + f(dp) + ' kPa']), chartPoint: [re, ratio] };
+    }
+  },
+  { topic: 'Potencia de impulsión y compresión', cases: pumpCases },
+  {
+    topic: 'Transferencia de calor', name: 'Intercambiador en contracorriente', type: 'exchanger',
+    brief: 'Compara las diferencias de temperatura en ambos extremos y calcula la carga estimada.',
+    inputs: [positive('Coeficiente global U', 'W/(m²·K)', 450), positive('Área de intercambio', 'm²', 12),
+      field('Caliente · entrada', '°C', 80, -50), field('Caliente · salida', '°C', 55, -50),
+      field('Fría · entrada', '°C', 20, -50), field('Fría · salida', '°C', 45, -50)],
+    formula: 'ΔT₁ = Th,e − Tc,s     ΔT₂ = Th,s − Tc,e     ΔTml = (ΔT₁−ΔT₂)/ln(ΔT₁/ΔT₂)     Q̇ = UAΔTml',
+    check: 'Cambia el área con las temperaturas de terminal fijas. Compara la carga estimada.',
+    solve([u, area, he, hs, ce, cs]) {
+      const d1 = he - cs, d2 = hs - ce;
+      if (d1 <= 0 || d2 <= 0 || he < hs || cs < ce) throw Error('Revisa las temperaturas: la corriente caliente debe enfriarse, la fría calentarse y ambas diferencias terminales resultar positivas.');
+      const lm = Math.abs(d1 - d2) < 1e-8 ? d1 : (d1 - d2) / Math.log(d1 / d2);
+      const heat = u * area * lm / 1000;
+      return answer([metric('Diferencia media logarítmica', lm, 'K'), metric('Carga térmica estimada', heat, 'kW')],
+        ['Resta temperaturas en los terminales de contracorriente. ΔT₁ = ' + f(d1) + ' K y ΔT₂ = ' + f(d2) + ' K.',
+         'Cuando las diferencias coinciden, ΔTml es igual a ellas. En los demás casos aplica el cociente logarítmico.',
+         'Multiplica ' + f(u) + ' · ' + f(area) + ' · ' + f(lm) + ' y convierte de W a kW.'],
+        ['Caliente · ' + f(he) + ' → ' + f(hs) + ' °C', 'Transferencia · ' + f(heat) + ' kW', 'Fría · ' + f(ce) + ' → ' + f(cs) + ' °C']);
+    }
+  },
+  {
+    topic: 'Balance de materia y energía con aire', name: 'Secador por aire', type: 'dryer', chart: 'air',
+    brief: 'Sigue el agua que sale del producto y pasa a la corriente de aire.',
+    inputs: [positive('Flujo de aire seco', 'kg/s', 2), field('Humedad de entrada', 'g/kg aire seco', 7, 0, 50),
+      field('Humedad de salida', 'g/kg aire seco', 13, 0, 50), positive('Calor latente aproximado', 'kJ/kg', 2400)],
+    formula: 'ṁagua = ṁas(ωs−ωe)/1000     Q̇lat ≈ ṁagua λ',
+    check: 'Iguala las humedades de entrada y salida y verifica el balance de agua.',
+    solve([air, wi, wo, latent]) {
+      if (wo < wi) throw Error('Para este secador, el aire de salida debe contener al menos tanta humedad como el aire de entrada.');
+      const water = air * (wo - wi) / 1000;
+      return answer([metric('Agua retirada', water * 3600, 'kg/h'), metric('Carga latente aproximada', water * latent, 'kW')],
+        ['Resta las humedades: ' + f(wo) + ' − ' + f(wi) + ' = ' + f(wo - wi) + ' g/kg de aire seco.',
+         'Convierte a kg/kg, multiplica por el flujo de aire seco y expresa el agua retirada en kg/h.',
+         'Multiplica ṁagua en kg/s por λ para estimar solo la carga latente.'],
+        ['Aire · ω = ' + f(wi) + ' g/kg', 'Agua retirada · ' + f(water * 3600) + ' kg/h', 'Aire · ω = ' + f(wo) + ' g/kg']);
+    }
+  },
+  {
+    topic: 'Operaciones de separación y recuperación', name: 'Columna de separación', type: 'column',
+    brief: 'Usa pureza y recuperación para cerrar los balances del producto y del residuo.',
+    inputs: [positive('Alimentación', 'kg/h', 1000), percent('Soluto en alimentación', 10),
+      percent('Recuperación de soluto', 90), field('Pureza del producto', '%', 80, 0.01, 100)],
+    formula: 'ṁsoluto,P = RṁF xF     ṁP = ṁsoluto,P/xP     ṁresiduo = ṁF − ṁP',
+    check: 'Mantén fija la recuperación y cambia la pureza. Observa qué corriente cambia.',
+    solve([feed, xf, recovery, xp]) {
+      const solute = feed * xf / 100, saved = solute * recovery / 100;
+      const product = saved / (xp / 100), waste = feed - product, lost = solute - saved;
+      if (waste < -1e-9 || lost > waste + 1e-9) throw Error('La combinación de pureza y recuperación no cierra el balance de ambas especies.');
+      return answer([metric('Soluto recuperado', saved, 'kg/h'), metric('Producto', product, 'kg/h'), metric('Residuo', Math.max(0, waste), 'kg/h'), metric('Soluto en residuo', lost, 'kg/h')],
+        ['Calcula cuánto soluto entra: ' + f(solute) + ' kg/h.',
+         'Aplica la recuperación para hallar ' + f(saved) + ' kg/h de soluto recuperado.',
+         'Divide por la pureza para obtener el producto y resta ambas cantidades de sus respectivos balances.'],
+        ['Alimento · ' + f(feed) + ' kg/h', 'Producto · ' + f(product) + ' kg/h', 'Residuo · ' + f(waste) + ' kg/h']);
+    }
+  },
+  {
+    topic: 'Producción de frío y aire acondicionado', name: 'Ciclo de refrigeración por compresión', type: 'chiller',
+    brief: 'Introduce estados de ejemplo o valores leídos en una carta p–h de R134a y calcula el desempeño.',
+    inputs: [positive('Presión de evaporación', 'bar abs.', 2), positive('Presión de condensación', 'bar abs.', 10),
+      field('h₁ · salida del evaporador', 'kJ/kg', 390), field('h₂ · salida del compresor', 'kJ/kg', 430),
+      field('h₃ · salida del condensador', 'kJ/kg', 250), positive('Flujo de refrigerante', 'kg/s', 0.1)],
+    formula: 'h₄ = h₃     Q̇ev = ṁ(h₁−h₄)     Ẇ = ṁ(h₂−h₁)     Q̇cond = ṁ(h₂−h₃)     COP = Q̇ev/Ẇ',
+    check: 'Localiza los cuatro estados en tu carta de R134a. Ajusta las entalpías para reproducir el ejercicio de clase.',
+    solve([low, high, h1, h2, h3, mass]) {
+      if (high <= low || h2 <= h1 || h1 <= h3) throw Error('El ciclo requiere P alta > P baja y h₂ > h₁ > h₃.');
+      const cool = mass * (h1 - h3), power = mass * (h2 - h1), rejected = mass * (h2 - h3);
+      return answer([metric('Capacidad frigorífica', cool, 'kW'), metric('Potencia del compresor', power, 'kW'), metric('Calor rechazado', rejected, 'kW'), metric('COP frigorífico', cool / power, '—')],
+        ['Ubica 1 a baja presión. El compresor lleva el fluido a 2 con mayor presión y entalpía.',
+         'En el condensador, 2 → 3 cede calor. En la válvula, 3 → 4 reduce presión con h₄ = h₃ = ' + f(h3) + ' kJ/kg.',
+         'En el evaporador, 4 → 1 absorbe ' + f(cool) + ' kW. Divide por ' + f(power) + ' kW de compresión.',
+         'Comprueba Q̇cond = Q̇ev + Ẇ.'],
+        ['Evaporador · ' + f(cool) + ' kW', 'Compresor · ' + f(power) + ' kW', 'Condensador · ' + f(rejected) + ' kW'],
+        [[h1, low], [h2, high], [h3, high], [h3, low]]);
+    }
+  }
+];
