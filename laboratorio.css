@@ -74,6 +74,24 @@ header .brand{letter-spacing:.05em;white-space:nowrap}
 .brand-mark img{width:clamp(140px,18vw,232px);height:auto;display:block}
 @media(max-width:780px){header .brand{flex-wrap:wrap;gap:10px}.brand-mark img{width:clamp(135px,36vw,208px)}}
 
+/* Navegación principal y lectura por etapas de cada semana. */
+body[data-page="home"] #semanas,body[data-page="home"] #referencias,
+body[data-page="course"] .hero,body[data-page="course"] .stats,body[data-page="course"] .welcome,body[data-page="course"] #referencias,
+body[data-page="references"] .hero,body[data-page="references"] .stats,body[data-page="references"] .welcome,body[data-page="references"] #semanas{display:none}
+nav a[aria-current="page"]{color:#fff;font-weight:750;border-bottom:2px solid #43d9c7;padding-bottom:5px}
+.welcome{max-width:950px;padding:28px 32px;background:linear-gradient(120deg,#102c3c,#101f30);border-color:#315a68}
+.welcome p:not(.eyebrow){max-width:760px;color:#bfd0dc}
+body[data-page="course"] #semanas,body[data-page="references"] #referencias{padding-top:32px;border-top:0}
+.lesson-nav{display:flex;gap:8px;flex-wrap:wrap;padding:8px;margin:16px 0;background:#0b1927;border:1px solid #30475a;border-radius:12px}
+.lesson-nav button{flex:1 1 180px;min-height:44px;border-color:transparent;background:transparent;color:#bad0dd}
+.lesson-nav button[aria-selected="true"]{background:#43d9c7;color:#09232d;border-color:#43d9c7}
+#semanas[data-lesson-view="theory"] #weekly-work>section:not(.lesson-theory),
+#semanas[data-lesson-view="theory"] #weekly-work>div.work,
+#semanas[data-lesson-view="theory"] #weekly-work>div.panel,
+#semanas[data-lesson-view="theory"] #cartas-ingenieria{display:none}
+#semanas[data-lesson-view="practice"] .lesson-theory{display:none}
+@media(max-width:620px){.welcome{padding:20px}.lesson-nav button{flex-basis:135px}nav a[aria-current="page"]{padding-bottom:2px}}
+
 .prompt-panel{margin-top:16px;border-left:3px solid #43d9c7}
 .prompt-panel p:last-child{margin-bottom:0}
 .simulation-help{font-size:14px;color:#b5e1e7}

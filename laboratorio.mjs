@@ -4,6 +4,41 @@ import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5'
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 
 const tabs = $('weekly-tabs');
+const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
+function selectLessonView(view, focus = false) {
+  $('semanas').dataset.lessonView = view;
+  contentTabs.forEach(button => {
+    const selected = button.id === 'lesson-tab-' + view;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    if (selected && focus) button.focus();
+  });
+  if (view === 'practice') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+}
+function selectPage(page) {
+  document.body.dataset.page = page;
+  document.querySelectorAll('[data-page-link]').forEach(link => {
+    const active = link.dataset.pageLink === page;
+    if (active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  });
+  if (page !== 'home') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+}
+contentTabs.forEach(button => button.addEventListener('click', () => selectLessonView(button.id.endsWith('theory') ? 'theory' : 'practice')));
+document.querySelector('.lesson-nav').addEventListener('keydown', event => {
+  if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  const currentView = $('semanas').dataset.lessonView;
+  selectLessonView(event.key === 'Home' ? 'theory' : event.key === 'End' ? 'practice' : currentView === 'theory' ? 'practice' : 'theory', true);
+});
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link) return;
+  const hash = link.getAttribute('href');
+  if (hash === '#weekly-exercises') selectLessonView('practice');
+  if (hash === '#inicio') selectPage('home');
+  else if (hash === '#referencias' || hash.startsWith('#ref-')) selectPage('references');
+  else if (['#curso','#modulos','#semanas','#weekly-exercises'].includes(hash)) selectPage('course');
+});
 const panel = $('weekly-work');
 const fields = $('weekly-fields');
 const result = $('weekly-result');
@@ -793,9 +828,14 @@ function fromHash() {
 }
 addEventListener('hashchange', () => {
   const index = fromHash();
-  if (index !== null) activate(index);
+  if (index !== null) { selectPage('course'); activate(index); }
+  else if (location.hash === '#inicio' || !location.hash) selectPage('home');
+  else if (location.hash === '#referencias' || location.hash.startsWith('#ref-')) selectPage('references');
+  else if (['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash)) selectPage('course');
 });
 $('count').textContent = available.length;
+selectLessonView('theory');
+selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash) ? 'course' : location.hash === '#referencias' || location.hash.startsWith('#ref-') ? 'references' : 'home');
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
