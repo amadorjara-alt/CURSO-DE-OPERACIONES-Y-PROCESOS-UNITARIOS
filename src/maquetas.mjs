@@ -1,0 +1,337 @@
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { byId as $ } from './dom.mjs';
+
+const frame = $('weekly-view');
+const selector = $('weekly-equipment');
+const button = $('weekly-run');
+const metal = 0x889caf, dark = 0x24384d, accent = 0x43d9c7, hot = 0xf3a35c, cold = 0x68aaff;
+const parts = [];
+let renderer, scene, camera, controls, model, flow = [], route = [], running = false, phase = 0, last = 0, motion = 1;
+let currentKey = '';
+
+function object(parent, geometry, color, x = 0, y = 0, z = 0) {
+  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color, metalness: .28, roughness: .47 }));
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function box(group, size, color, ...position) {
+  return object(group, new T.BoxGeometry(...size), color, ...position);
+}
+
+function cylinder(group, radius, length, color, position, axis = 'y') {
+  const mesh = object(group, new T.CylinderGeometry(radius, radius, length, 28), color, ...position);
+  if (axis === 'x') mesh.rotation.z = Math.PI / 2;
+  if (axis === 'z') mesh.rotation.x = Math.PI / 2;
+  return mesh;
+}
+
+function line(group, points, color, radius = .085) {
+  const vectors = points.map(point => new T.Vector3(...point));
+  vectors.slice(0, -1).forEach((start, index) => {
+    const end = vectors[index + 1];
+    const direction = end.clone().sub(start);
+    const center = start.clone().lerp(end, .5);
+    const segment = cylinder(group, radius, direction.length() + radius * .45, color, center.toArray());
+    segment.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction.normalize());
+  });
+}
+
+function device(name, detail, x = 0, z = 0) {
+  const group = new T.Group();
+  group.position.set(x, 0, z);
+  model.add(group);
+  parts.push({ group, name, detail });
+  return group;
+}
+
+function vessel(group, radius, length, color) {
+  const mid = .45 + length / 2;
+  cylinder(group, radius, length, color, [0, mid, 0]);
+  for (const y of [.45, .45 + length]) {
+    const cap = object(group, new T.SphereGeometry(radius, 28, 14), color, 0, y, 0);
+    cap.scale.y = .32;
+    cylinder(group, radius + .045, .09, dark, [0, y, 0]);
+  }
+  for (const x of [-radius * .64, radius * .64]) box(group, [.12, .45, .17], dark, x, .23, 0);
+}
+
+function coil(group, color, radius = .45) {
+  const points = Array.from({ length: 121 }, (_, i) => {
+    const a = i / 120 * Math.PI * 10;
+    return new T.Vector3(radius * Math.cos(a), .55 + i / 120 * 1.28, radius * Math.sin(a));
+  });
+  object(group, new T.TubeGeometry(new T.CatmullRomCurve3(points), 120, .055, 8), color);
+}
+
+function platePack(group, color) {
+  for (let i = -4; i <= 4; i++) box(group, [.065, 1.35, 1.04], i % 2 ? color : metal, i * .135, 1.03, 0);
+  for (const x of [-.65, .65]) {
+    box(group, [.14, 1.57, 1.15], dark, x, 1.04, 0);
+    box(group, [.16, .35, 1.12], metal, x, .19, 0);
+  }
+}
+
+function machine(group, kind) {
+  switch (kind) {
+    case 'tank':
+      vessel(group, .62, 1.36, metal);
+      cylinder(group, .11, .53, accent, [0, 2.02, 0]); break;
+    case 'boiler':
+      cylinder(group, .65, 1.9, dark, [0, 1.03, 0], 'x');
+      cylinder(group, .49, .16, hot, [-1, 1.03, 0], 'x');
+      cylinder(group, .19, 1.28, metal, [.56, 2, 0]);
+      for (const x of [-.56, .56]) box(group, [.23, .46, .9], dark, x, .23, 0);
+      break;
+    case 'humidifier':
+      box(group, [1.8, 1.36, 1.35], dark, 0, .95, 0);
+      for (const x of [-.55, -.18, .18, .55]) {
+        cylinder(group, .04, .45, cold, [x, 1.75, .32]);
+        object(group, new T.ConeGeometry(.13, .22, 12), accent, x, 1.43, .76).rotation.z = Math.PI;
+      }
+      break;
+    case 'mixer':
+    case 'reactor':
+      vessel(group, .66, 1.55, kind === 'reactor' ? hot : metal);
+      cylinder(group, .22, .39, dark, [0, 2.22, 0]);
+      if (kind === 'reactor') coil(group, dark, .71);
+      else {
+        line(group, [[-.35, 1.96, 0], [-.35, 2.37, 0], [-1.16, 2.37, 0]], cold);
+        line(group, [[.35, 1.96, 0], [.35, 2.37, 0], [1.16, 2.37, 0]], accent);
+      }
+      break;
+    case 'heater':
+      box(group, [1.12, .24, 1.15], dark, 0, .12, 0);
+      coil(group, hot);
+      line(group, [[-.85, .56, 0], [0, .56, 0], [0, 1.83, 0], [.85, 1.83, 0]], metal);
+      break;
+    case 'evaporator':
+      vessel(group, .61, 1.58, metal);
+      cylinder(group, .27, .9, hot, [0, .98, .65], 'z');
+      line(group, [[0, 1.98, 0], [0, 2.68, 0], [1.1, 2.68, 0]], hot);
+      break;
+    case 'recycle':
+      vessel(group, .58, 1.32, metal);
+      line(group, [[1.6, .88, 0], [1.6, .88, -1.18], [-1.6, .88, -1.18], [-1.6, .88, 0]], accent);
+      break;
+    case 'pipe':
+      cylinder(group, .24, 3.5, accent, [0, .91, 0], 'x');
+      for (const x of [-1.5, 1.5]) {
+        cylinder(group, .35, .12, metal, [x, .91, 0], 'x');
+        cylinder(group, .04, .65, metal, [x, 1.25, 0]);
+        cylinder(group, .18, .1, dark, [x, 1.58, 0], 'z');
+      }
+      break;
+    case 'pump':
+      cylinder(group, .58, .53, accent, [0, .87, .23], 'z');
+      cylinder(group, .22, .35, metal, [0, .87, .59], 'z');
+      cylinder(group, .3, .95, dark, [0, .87, -.52], 'z');
+      line(group, [[.43, 1.1, .2], [.73, 1.45, .2], [1.13, 1.45, .2]], metal, .14);
+      box(group, [1.5, .22, 1.48], dark, 0, .11, 0);
+      break;
+    case 'fan':
+      cylinder(group, .71, .37, dark, [0, 1, 0], 'z');
+      cylinder(group, .59, .1, metal, [0, 1, .22], 'z');
+      cylinder(group, .48, .1, dark, [0, 1, .28], 'z');
+      for (let i = 0; i < 7; i++) {
+        const a = i * Math.PI * 2 / 7;
+        const blade = box(group, [.09, .32, .09], accent, -.23 * Math.sin(a), 1 + .23 * Math.cos(a), .36);
+        blade.rotation.z = a + .35;
+      }
+      cylinder(group, .13, .13, metal, [0, 1, .39], 'z');
+      box(group, [.97, .38, .59], metal, .54, 1.37, -.07);
+      break;
+    case 'screw':
+      box(group, [2.05, .91, 1], dark, 0, .59, 0);
+      for (const z of [-.25, .25]) {
+        cylinder(group, .13, 1.66, metal, [0, 1.17, z], 'x');
+        const helix = Array.from({ length: 98 }, (_, i) => {
+          const a = i / 97 * Math.PI * 12;
+          return new T.Vector3(-.83 + i / 97 * 1.66, 1.17 + .18 * Math.cos(a), z + .18 * Math.sin(a));
+        });
+        object(group, new T.TubeGeometry(new T.CatmullRomCurve3(helix), 110, .063, 8), z > 0 ? accent : cold);
+      }
+      break;
+    case 'exchanger': platePack(group, hot); break;
+    case 'dryer':
+      cylinder(group, .68, 1.92, metal, [0, 1.03, 0], 'x');
+      for (const x of [-.62, .62]) cylinder(group, .73, .12, dark, [x, 1.03, 0], 'x');
+      for (const x of [-.68, .68]) box(group, [.23, .48, 1.18], dark, x, .24, 0);
+      break;
+    case 'column':
+      vessel(group, .46, 2.57, cold);
+      for (const y of [.83, 1.29, 1.75, 2.21, 2.67]) cylinder(group, .5, .075, dark, [0, y, 0]);
+      line(group, [[0, 3.03, 0], [0, 3.46, 0], [.82, 3.46, 0]], accent);
+      break;
+    case 'grader':
+      box(group, [1.72, .32, 1.05], dark, 0, 1.02, 0);
+      for (let i = 0; i < 7; i++) box(group, [.055, .04, .83], metal, -.63 + .21*i, 1.21, 0);
+      box(group, [1.2, .55, .88], accent, 0, .48, 0);
+      break;
+    case 'mill':
+      box(group, [1.18, 1.12, 1.01], dark, 0, .62, 0);
+      for (const x of [-.27,.27]) cylinder(group, .25, .98, metal, [x, 1.03, 0], 'z');
+      object(group, new T.CylinderGeometry(.45,.22,.45,4), accent, 0, 1.56, 0);
+      break;
+    case 'valve':
+      for (const sign of [-1, 1]) {
+        const cone = object(group, new T.ConeGeometry(.26, .42, 20), accent, sign * .19, .91, 0);
+        cone.rotation.z = sign * Math.PI / 2;
+      }
+      cylinder(group, .06, .57, metal, [0, 1.19, 0]);
+      cylinder(group, .21, .09, hot, [0, 1.49, 0]);
+      break;
+    default: platePack(group, cold);
+  }
+}
+
+function inspect(index) {
+  const part = parts[index];
+  if (!part) return;
+  selector.selectedIndex = index;
+  $('weekly-detail').textContent = part.detail;
+  parts.forEach(({ group }, j) => group.traverse(node => {
+    if (node.material) node.material.emissive?.setHex(j === index ? 0x193346 : 0);
+  }));
+}
+
+function clearModel() {
+  if (!model) return;
+  scene.remove(model);
+  model.traverse(node => {
+    node.geometry?.dispose();
+    node.material?.dispose();
+  });
+  parts.length = 0;
+  flow = [];
+}
+
+function rebuild(activity) {
+  clearModel();
+  model = new T.Group();
+  scene.add(model);
+  if (activity.type === 'chiller') {
+    const devices = [
+      ['Evaporador', '4 → 1 · absorbe calor a baja presión.', 'evaporator', -2.2, 1.36],
+      ['Compresor', '1 → 2 · eleva presión y entalpía.', 'screw', 2.2, 1.36],
+      ['Condensador', '2 → 3 · cede calor a alta presión.', 'exchanger', 2.2, -1.36],
+      ['Válvula', '3 → 4 · reduce presión con entalpía constante.', 'valve', -2.2, -1.36]
+    ];
+    devices.forEach(([name, detail, kind, x, z]) => machine(device(name, detail, x, z), kind));
+    route = [...devices, devices[0]].map(([, , , x, z]) => [x, .91, z]);
+    line(model, route.slice(0, 2), cold);
+    line(model, route.slice(1, 4), hot);
+    line(model, route.slice(3), cold);
+  } else if (activity.type === 'quinoa') {
+    const stages = [
+      ['Limpieza y selección', 'Operación mecánica. Retira impurezas y clasifica el grano.', 'grader'],
+      ['Acondicionamiento', 'Lavado y desaponificación. Combina operaciones mecánicas y transferencia de masa.', 'mixer'],
+      ['Secado', 'Operación térmica. Retira humedad del producto.', 'dryer'],
+      ['Molienda', 'Operación mecánica. Reduce el tamaño del producto.', 'mill']
+    ];
+    route = stages.map(([name, detail, kind], i) => {
+      const x = i * 2.4 - 3.6;
+      machine(device(name, detail, x), kind);
+      return [x, .91, 0];
+    });
+    line(model, route, accent);
+  } else {
+    const feed = device('Alimentación', 'En las variables del caso puedes modificar las condiciones de entrada.', -3.25);
+    const process = device(activity.name, activity.brief);
+    const outlet = device('Salida', 'Las corrientes y cargas calculadas se muestran debajo de la maqueta.', 3.25);
+    vessel(feed, .39, .92, metal);
+    vessel(outlet, .39, .92, metal);
+    machine(process, activity.type);
+    route = [[-3.25, .91, 0], [-1.65, .91, 0], [0, .91, 0], [1.65, .91, 0], [3.25, .91, 0]];
+    line(model, route.slice(0, 3), cold);
+    line(model, route.slice(2), accent);
+  }
+  flow = Array.from({ length: 6 }, () => object(model, new T.SphereGeometry(.095, 10, 10), 0xeffffb));
+  selector.replaceChildren(...parts.map(({ name }, i) => new Option(name, i)));
+  phase = 0;
+  moveFlow();
+  inspect(['chiller','quinoa'].includes(activity.type) ? 0 : 1);
+}
+
+function moveFlow() {
+  flow.forEach((particle, i) => {
+    const p = ((phase + i / flow.length) % 1) * (route.length - 1);
+    const start = route[Math.floor(p)], end = route[Math.floor(p) + 1];
+    particle.position.fromArray(start).lerp(new T.Vector3(...end), p % 1);
+    particle.position.y += .13;
+  });
+}
+
+function setRunning(value) {
+  running = value;
+  button.setAttribute('aria-pressed', value);
+  button.textContent = value ? 'Pausar flujo' : 'Iniciar flujo';
+}
+
+try {
+  renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  frame.replaceChildren(renderer.domElement);
+  scene = new T.Scene();
+  scene.background = new T.Color(0x091521);
+  scene.add(new T.GridHelper(12, 24, 0x344d62, 0x23394c), new T.HemisphereLight(0xfff4e5, 0x617691, 2.3));
+  const light = new T.DirectionalLight(0xffffff, 2.7);
+  light.position.set(3, 8, 5);
+  scene.add(light);
+  camera = new T.PerspectiveCamera(42, 1, .1, 100);
+  camera.position.set(7.4, 5.3, 8.2);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, .94, 0);
+  controls.minDistance = 3;
+  controls.maxDistance = 18;
+  controls.update();
+  const resize = () => {
+    const w = frame.clientWidth;
+    if (w <= 0) return;
+    const h = w < 480 ? 310 : 365;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(frame);
+  resize();
+  renderer.domElement.addEventListener('click', event => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera({ x: 2 * (event.clientX - rect.left) / rect.width - 1, y: 1 - 2 * (event.clientY - rect.top) / rect.height }, camera);
+    const hit = ray.intersectObjects(parts.map(part => part.group), true)[0];
+    if (hit) inspect(parts.findIndex(({ group }) => hit.object.parent === group));
+  });
+  renderer.setAnimationLoop(time => {
+    if (running && flow.length) {
+      phase = (phase + Math.min(.04, (time - last) / 1000) * .17 * motion) % 1;
+      moveFlow();
+    }
+    last = time;
+    renderer.render(scene, camera);
+  });
+} catch {
+  frame.textContent = 'Vista 3D no disponible. El esquema y los cálculos siguen activos.';
+}
+selector.addEventListener('change', () => inspect(selector.selectedIndex));
+button.addEventListener('click', () => setRunning(!running));
+
+export function updatePlant(activity) {
+  if (currentKey === activity.name) return;
+  currentKey = activity.name;
+  setRunning(false);
+  if (!scene) {
+    selector.replaceChildren(new Option(activity.name));
+    $('weekly-detail').textContent = activity.brief;
+    button.disabled = true;
+    return;
+  }
+  rebuild(activity);
+}
+
+export function setFlowSpeed(value) {
+  // The animation is qualitative. No geometric scale or time calibration is implied.
+  motion = Math.max(.35, Math.min(2.2, value));
+}
