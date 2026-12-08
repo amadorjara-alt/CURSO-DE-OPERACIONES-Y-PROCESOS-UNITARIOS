@@ -898,7 +898,7 @@ selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exerc
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261208-12').then(module => {
+import('./src/maquetas.mjs?v=20261208-13').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);

@@ -138,10 +138,47 @@ function directionMarkers(track, color) {
     const delta=b.clone().sub(a);
     if(delta.length()<.7)return;
     const middle=a.clone().lerp(b,.67);
-    middle.y+=.18;
-    const arrow=object(model,new T.ConeGeometry(.102,.27,12),color,...middle.toArray());
+    middle.y+=.13;
+    const arrow=object(model,new T.ConeGeometry(.045,.12,12),color,...middle.toArray());
     arrow.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
   });
+}
+
+// Infraestructura referencial común: pasarelas, protecciones y servicios de planta.
+// No representa una distribución física real ni forma parte del balance.
+function plantContext(kind) {
+  const group=new T.Group(); model.add(group);
+  const frameColor=0x91a2a6, floorColor=0x737f80, guard=0xc2a863;
+  box(group,[9.5,.035,1.05],floorColor,0,-.055,-2.47);
+  for(const x of [-4.45,-2.97,-1.49,0,1.49,2.97,4.45]){
+    box(group,[.055,.72,.055],frameColor,x,.34,-2.94);
+    box(group,[.14,.035,.15],dark,x,.015,-2.94);
+  }
+  for(const y of [.36,.68]) box(group,[9.0,.035,.035],guard,0,y,-2.94);
+  for(const x of [-4.45,4.45]){
+    for(const z of [-1.70,-.48,.75,1.98,2.95]) box(group,[.055,.72,.055],frameColor,x,.34,z);
+    for(const y of [.36,.68]) box(group,[.035,.035,6],guard,x,y,0);
+  }
+  // Galería elevada de servicios, separada de las corrientes del proceso.
+  for(const x of [-4.05,4.05]){
+    box(group,[.11,2.9,.11],dark,x,1.45,-2.50);
+    box(group,[.32,.06,.32],steel,x,.03,-2.50);
+  }
+  box(group,[8.2,.12,.16],dark,0,2.87,-2.50);
+  for(const y of [2.45,2.63]) cylinder(group,.04,7.8,y>2.5?metal:0x7d9ca2,[0,y,-2.50],'x');
+  for(const x of [-3.5,-1.75,0,1.75,3.5]) box(group,[.05,.28,.34],frameColor,x,2.57,-2.50);
+  if(kind==='quinoa'){
+    // Silos de contexto; el recorrido calculado sigue siendo el de los cuatro equipos.
+    for(const x of [-3.65,-2.35]){
+      cylinder(group,.42,1.35,0xc3ccca,[x,.82,-2.03]);
+      const roof=object(group,new T.ConeGeometry(.44,.24,32),steel,x,1.61,-2.03);
+      for(const y of [.34,.72,1.10,1.48]) ring(group,.425,.012,x,y,-2.03,'y',0x87999b);
+      cylinder(group,.05,.21,dark,[x,1.84,-2.03]);
+    }
+    box(group,[1.65,1.25,.70],0xaab6b7,.15,.66,-2.02);
+    for(let i=-4;i<=4;i++) box(group,[.04,1.12,.025],0x7f9398,.15+i*.15,.67,-1.66);
+    box(group,[1.8,.10,.82],steel,.15,1.33,-2.02);
+  }
 }
 
 function device(name, detail, x = 0, z = 0) {
@@ -206,13 +243,18 @@ function coil(group, color, radius = .45) {
 }
 
 function platePack(group, color) {
-  for (let i = -4; i <= 4; i++) box(group, [.065, 1.35, 1.04], i % 2 ? color : metal, i * .135, 1.03, 0);
+  for (let i = -4; i <= 4; i++) box(group, [.065, 1.35, 1.04], i % 2 ? 0xa5b5b7 : 0xc0cccb, i * .135, 1.03, 0);
   for (const x of [-.65, .65]) {
     box(group, [.14, 1.57, 1.15], dark, x, 1.04, 0);
     box(group, [.16, .35, 1.12], metal, x, .19, 0);
     for(const y of [.61,1.45])flange(group,x*1.17,y,.38,.145);
   }
   for(const z of [-.60,.60])for(const y of [.43,1.61])cylinder(group,.025,1.6,metal,[0,y,z],'x');
+  for(const x of [-.82,.82])for(const z of [-.60,.60])for(const y of [.43,1.61]){
+    const nut=object(group,new T.CylinderGeometry(.06,.06,.055,6),steel,x,y,z);nut.rotation.z=Math.PI/2;
+  }
+  box(group,[1.55,.07,.09],steel,0,1.85,0);
+  box(group,[.12,.32,.12],dark,.68,1.70,0);
 }
 
 
@@ -288,7 +330,7 @@ function machineBody(group, kind) {
       }
       break;
     case 'pump':
-      cylinder(group, .58, .53, accent, [0, .87, .23], 'z');
+      cylinder(group, .58, .53, 0x718b91, [0, .87, .23], 'z');
       cylinder(group, .22, .35, metal, [0, .87, .59], 'z');
       motor(group, 0,.87,-.55);
       flange(group,0,.87,.81,.28,'z');
@@ -366,6 +408,10 @@ function machineBody(group, kind) {
         });
         object(group, new T.TubeGeometry(new T.CatmullRomCurve3(helix), 110, .063, 8), z > 0 ? accent : cold);
       }
+      // Guarda translúcida para reconocer los rotores sin mostrar una máquina desprotegida.
+      const guard=box(group,[1.9,.50,.92],0xaababb,0,1.24,0);
+      guard.material.transparent=true; guard.material.opacity=.23; guard.material.depthWrite=false;
+      for(const x of [-.92,.92])box(group,[.06,.55,1],steel,x,1.24,0);
       break;
     case 'exchanger': platePack(group, hot); break;
     case 'traydryer':
@@ -380,7 +426,7 @@ function machineBody(group, kind) {
       cylinder(group,.20,.52,accent,[1.05,1.49,-.20],'x');
       break;
     case 'filterpress':
-      for(let i=0;i<11;i++)box(group,[.064,1.05,1.00],i%2?cold:metal,-.66+i*.133,1.06,0);
+      for(let i=0;i<11;i++)box(group,[.064,1.05,1.00],i%2?0xb1bcb9:metal,-.66+i*.133,1.06,0);
       for(const x of [-.84,.84])box(group,[.18,1.23,1.18],dark,x,1.06,0);
       for(const z of [-.55,.55])cylinder(group,.045,1.9,metal,[0,.73,z],'x');
       line(group,[[0,.52,0],[0,.43,.8],[0,.43,1.23]],cold,.09);
@@ -566,6 +612,7 @@ function rebuild(activity) {
   clearModel();
   model = new T.Group();
   scene.add(model);
+  plantContext(activity.type);
   if (activity.type === 'chiller') {
     const devices = [
       ['Evaporador', '4 → 1 · absorbe calor a baja presión.', 'evaporator', -2.2, 1.36],
