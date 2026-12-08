@@ -76,8 +76,8 @@ function selectPart(index){
   const parts=descripcionEquipo($('theory-equipment-select').value)[3];
   if(!parts[index])return;
   $('equipment-parts').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.partIndex)===index)));
-  $('equipment-part-detail').textContent=parts[index]+': '+descripcionParte(parts[index]);
-  plant?.selectTheoryPart(index);
+  const visible=plant?.selectTheoryPart(index);
+  $('equipment-part-detail').textContent=parts[index]+': '+descripcionParte(parts[index])+(visible===false?' Esta pieza aún no está representada por separado en el modelo.':'');
 }
 $('theory-model-view').addEventListener('theory-part-click',event=>selectPart(event.detail));
 $('theory-equipment-select').addEventListener('change', event => updateTheoryEquipment(event.target.value));
@@ -912,7 +912,7 @@ selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exerc
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261208-14').then(module => {
+import('./src/maquetas.mjs?v=20261208-15').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);
