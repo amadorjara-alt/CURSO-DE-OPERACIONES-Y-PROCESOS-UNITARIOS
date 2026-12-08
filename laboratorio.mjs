@@ -745,7 +745,10 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('lesson-formula-definitions').replaceChildren(...(detail?.formulas ?? []).map(([formula, explanation]) => {
     const card = item('article'); card.className = 'formula-card';
     const math = item('div'); math.className = 'equation-panel'; showEquation(math,formula);
-    card.append(math,item('p',explanation)); return card;
+    const label = item('p','Donde:'); label.className = 'formula-label';
+    const terms = item('ul'); terms.className = 'formula-terms';
+    explanation.split(';').map(term => term.trim()).filter(Boolean).forEach(term => terms.append(item('li',term)));
+    card.append(math,label,terms); return card;
   }));
   $('lesson-units').textContent = units;
   $('lesson-method').replaceChildren(...method.map(step => item('li',step)));

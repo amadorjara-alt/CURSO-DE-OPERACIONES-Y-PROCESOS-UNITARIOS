@@ -92,6 +92,10 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .formula-card{background:#0b1927;border:1px solid #34526a;border-radius:10px;padding:12px 16px}
 .formula-card .equation-panel{margin:0 0 8px;overflow-x:auto}
 .formula-card p{margin:0;color:#c6d9e5;line-height:1.6;font-size:.94rem}
+.formula-card .formula-label{margin:8px 0 4px;font-weight:700;color:#eef7fb}
+.formula-terms{margin:0;padding-left:1.4rem;color:#c6d9e5;line-height:1.65;font-size:.94rem}
+.formula-terms li{padding-left:.15rem;margin:.25rem 0}
+.formula-terms li::marker{color:#43d9c7}
 #semanas[data-lesson-view="theory"] #weekly-work>section:not(.lesson-theory),
 #semanas[data-lesson-view="theory"] #weekly-work>div.work,
 #semanas[data-lesson-view="theory"] #weekly-work>div.panel,
