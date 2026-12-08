@@ -3,6 +3,7 @@ import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simula
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
+import { descripcionEquipo, esquemaEquipo } from './src/equipos-teoria.mjs?v=20261208-1';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
@@ -744,6 +745,12 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
     $('s10-select').value = mode;
   }
   activity = cases ? cases[mode] : lesson;
+  const [equipoNombre,equipoDefinicion,equipoUso,equipoPartes,equipoTipo] = descripcionEquipo(activity.type);
+  $('equipment-theory-title').textContent = equipoNombre;
+  $('equipment-definition').textContent = equipoDefinicion;
+  $('equipment-use').textContent = equipoUso;
+  $('equipment-parts').replaceChildren(...equipoPartes.map(text=>item('li',text)));
+  $('equipment-illustration').innerHTML = esquemaEquipo(equipoTipo);
   baseMetrics = new Map(activity.solve(activity.inputs.map(spec => spec.value)).metrics.map(metric => [metric.label,metric.value]));
   $('intro-guide').hidden = index !== 0;
   $('weekly-balance-panel').hidden = index === 0;
