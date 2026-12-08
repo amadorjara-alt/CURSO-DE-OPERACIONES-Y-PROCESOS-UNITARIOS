@@ -3,19 +3,22 @@ import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simula
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
-import { descripcionEquipo, esquemaEquipo } from './src/equipos-teoria.mjs?v=20261208-1';
+import { descripcionEquipo } from './src/equipos-teoria.mjs?v=20261208-1';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
 function selectLessonView(view, focus = false) {
   $('semanas').dataset.lessonView = view;
+  $(view === 'theory' ? 'theory-model-slot' : 'practice-model-slot').append($('weekly-view'));
+  $('theory-run').textContent = $('weekly-run').textContent;
+  $('theory-run').setAttribute('aria-pressed', $('weekly-run').getAttribute('aria-pressed') || 'false');
   contentTabs.forEach(button => {
     const selected = button.id === 'lesson-tab-' + view;
     button.setAttribute('aria-selected', String(selected));
     button.tabIndex = selected ? 0 : -1;
     if (selected && focus) button.focus();
   });
-  if (view === 'practice') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 }
 function selectPage(page) {
   document.body.dataset.page = page;
@@ -26,6 +29,12 @@ function selectPage(page) {
   if (page !== 'home') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 }
 contentTabs.forEach(button => button.addEventListener('click', () => selectLessonView(button.id.endsWith('theory') ? 'theory' : 'practice')));
+$('theory-run').addEventListener('click', () => {
+  $('weekly-run').click();
+  $('theory-run').textContent = $('weekly-run').textContent;
+  $('theory-run').setAttribute('aria-pressed', $('weekly-run').getAttribute('aria-pressed'));
+});
+$('theory-camera').addEventListener('click', () => $('weekly-camera').click());
 document.querySelector('.lesson-nav').addEventListener('keydown', event => {
   if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   event.preventDefault();
@@ -745,12 +754,11 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
     $('s10-select').value = mode;
   }
   activity = cases ? cases[mode] : lesson;
-  const [equipoNombre,equipoDefinicion,equipoUso,equipoPartes,equipoTipo] = descripcionEquipo(activity.type);
+  const [equipoNombre,equipoDefinicion,equipoUso,equipoPartes] = descripcionEquipo(activity.type);
   $('equipment-theory-title').textContent = equipoNombre;
   $('equipment-definition').textContent = equipoDefinicion;
   $('equipment-use').textContent = equipoUso;
   $('equipment-parts').replaceChildren(...equipoPartes.map(text=>item('li',text)));
-  $('equipment-illustration').innerHTML = esquemaEquipo(equipoTipo);
   baseMetrics = new Map(activity.solve(activity.inputs.map(spec => spec.value)).metrics.map(metric => [metric.label,metric.value]));
   $('intro-guide').hidden = index !== 0;
   $('weekly-balance-panel').hidden = index === 0;
@@ -888,4 +896,6 @@ import('./src/maquetas.mjs?v=20261206-11').then(module => {
   $('weekly-camera').disabled = true;
   $('weekly-focus').disabled = true;
   $('weekly-equipment').disabled = true;
+  $('theory-run').disabled = true;
+  $('theory-camera').disabled = true;
 });

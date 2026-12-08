@@ -89,6 +89,9 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .key-concepts li{margin:.6rem 0}
 .equipment-theory{display:grid;grid-template-columns:minmax(190px,320px) 1fr;gap:22px;align-items:center;margin:24px 0;padding:20px;background:#0b1927;border:1px solid #34526a;border-radius:12px}
 .equipment-illustration svg{display:block;width:100%;height:auto}
+.theory-model-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.theory-model-actions button{padding:7px 10px}
+.equipment-theory #weekly-view{min-height:260px}
 .equipment-theory h4{font-size:1.1rem;margin:3px 0 9px;color:#eaf8fa}
 .equipment-theory p{margin:6px 0;color:#c6d9e5}.equipment-theory ul{padding-left:1.3rem;margin:5px 0 10px;color:#c6d9e5}.equipment-theory li::marker{color:#43d9c7}
 @media(max-width:620px){.equipment-theory{grid-template-columns:1fr}.equipment-illustration{max-width:320px}}
