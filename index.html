@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Laboratorio virtual de operaciones y procesos unitarios: teoría, balances y simuladores interactivos."><title>OPU Lab | Laboratorio virtual</title><link rel="stylesheet" href="./styles.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./laboratorio.mjs?v=20261208-20"></script><link rel="stylesheet" href="./laboratorio.css?v=20261208-17"></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Laboratorio virtual de operaciones y procesos unitarios: teoría, balances y simuladores interactivos."><title>OPU Lab | Laboratorio virtual</title><link rel="stylesheet" href="./styles.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./laboratorio.mjs?v=20261208-21"></script><link rel="stylesheet" href="./laboratorio.css?v=20261208-18"></head>
 <body><header><a class="brand" href="#inicio"><span class="brand-mark"><img src="./assets/logo-upch-final.png" alt="Universidad Peruana Cayetano Heredia" width="643" height="276" decoding="async"></span><span>OPU<span class="accent">LAB</span><small>INGENIERÍA DE PROCESOS</small></span></a><nav aria-label="Navegación principal"><a href="#inicio" data-page-link="home">Inicio</a><a href="#curso" data-page-link="course">Curso de Operaciones y Procesos Unitarios</a><a href="#referencias" data-page-link="references">Bibliografía</a><a href="https://github.com/amadorjara-alt/CURSO-DE-OPERACIONES-Y-PROCESOS-UNITARIOS">GitHub ↗</a></nav></header>
 <main id="inicio"><section class="hero"><div><p class="eyebrow">INGENIERÍA INDUSTRIAL · LABORATORIO VIRTUAL</p><h1>Comprende los procesos.<br><em>Experimenta con la ingeniería.</em></h1><p>Explora balances, transporte de fluidos, transferencia de calor y operaciones de separación mediante modelos interactivos, ecuaciones y casos de aplicación.</p><a class="primary" href="#modulos">Explorar módulos ↓</a> <a class="secondary" href="#semanas">Abrir laboratorio 3D ↓</a></div><div class="hero-art" aria-hidden="true"><svg viewBox="0 0 400 240"><defs><linearGradient id="g"><stop stop-color="#34d5c6"/><stop offset="1" stop-color="#6294ff"/></linearGradient></defs><g stroke="url(#g)" stroke-width="5" fill="none"><path d="M35 105H105V65H200V145H290V105H365"/><rect x="24" y="72" width="45" height="65" rx="10"/><rect x="110" y="35" width="82" height="65" rx="14"/><circle cx="250" cy="145" r="27"/><rect x="312" y="70" width="57" height="70" rx="12"/><path d="M122 52h58m-58 15h58m-58 15h58M239 133l22 24m0-24l-22 24"/></g><g fill="#a7f5ed" font-size="12" font-family="system-ui" text-anchor="middle"><text x="47" y="160">ENTRADA</text><text x="151" y="25">PROCESO</text><text x="250" y="188">CONTROL</text><text x="340" y="160">SALIDA</text></g><circle r="6" fill="#fff"><animateMotion dur="5s" repeatCount="indefinite" path="M35 105H105V65H200V145H290V105H365"/></circle></svg></div></section>
 <section class="stats"><div><b id="count">—</b><span>Módulos interactivos</span></div><div><b>SI</b><span>Unidades coherentes</span></div><div><b>3D</b><span>Equipos 3D</span></div><div><b>Δ</b><span>Resultados paso a paso</span></div></section>
@@ -141,6 +141,36 @@
     <div class="chart-scroll"><canvas id="weekly-graph" width="900" height="520" role="img" aria-label="Curvas de la carta con ejes, estados y punto de lectura"></canvas></div>
     <p id="chart-value" role="status"></p><dl id="chart-properties" class="chart-properties"></dl>
     <p id="chart-humidity-note" class="muted" hidden>En esta carta, humedad absoluta significa masa de vapor por volumen de mezcla. El eje vertical sigue mostrando ω, la masa de vapor por masa de aire seco. Algunos textos del curso también llaman «humedad absoluta» a ω. Comprueba siempre las unidades.</p>
+    <section id="psychrometric-guide" class="psychrometric-guide" aria-labelledby="psychrometric-guide-title" hidden>
+      <h3 id="psychrometric-guide-title">Propiedades que puedes leer en la carta psicrométrica</h3>
+      <p>Ubica el estado con dos propiedades independientes y la presión atmosférica. Después sigue las líneas que pasan por el punto para interpretar las demás propiedades.</p>
+      <div class="psychrometric-guide-grid">
+        <article><h4>Temperaturas</h4><ul>
+          <li><strong>Bulbo seco:</strong> temperatura del aire medida con un termómetro protegido de la humedad; se lee en el eje horizontal, en °C.</li>
+          <li><strong>Bulbo húmedo:</strong> temperatura asociada al enfriamiento por evaporación. Activa su familia de líneas inclinadas para relacionarla con el estado.</li>
+          <li><strong>Punto de rocío:</strong> temperatura a la que empieza la condensación al enfriar el aire a presión y composición constantes. Se encuentra siguiendo la humedad constante hasta la curva de saturación.</li>
+        </ul></article>
+        <article><h4>Humedad</h4><ul>
+          <li><strong>Humedad relativa:</strong> relación entre la presión parcial del vapor y la presión de saturación a la misma temperatura; se muestra en curvas de 0 % a 100 %.</li>
+          <li><strong>Razón de humedad ω:</strong> masa de vapor por masa de aire seco; se lee en el eje vertical en g/kg de aire seco.</li>
+          <li><strong>Humedad específica:</strong> masa de vapor por masa total de aire húmedo. Es distinta de ω y se calcula a partir de ella.</li>
+          <li><strong>Humedad absoluta:</strong> en esta página es la masa de vapor por volumen de aire húmedo, en g/m³. Algunos textos usan este nombre para ω; revisa siempre la unidad.</li>
+        </ul></article>
+        <article><h4>Energía y volumen</h4><ul>
+          <li><strong>Entalpía:</strong> energía específica del aire húmedo respecto de una referencia, expresada aquí en kJ/kg de aire seco. Activa sus líneas para comparar estados.</li>
+          <li><strong>Calentamiento sensible:</strong> cambia principalmente la temperatura; si no se añade ni retira agua, ω permanece constante.</li>
+          <li><strong>Volumen específico:</strong> volumen de aire húmedo por unidad de masa de aire seco, en m³/kg de aire seco.</li>
+          <li><strong>Densidad del aire húmedo:</strong> masa total de mezcla por volumen. Como el volumen específico usa masa de aire seco, se calcula como ρ = (1 + ω)/v cuando ω está en kg/kg de aire seco.</li>
+        </ul></article>
+        <article><h4>Líneas y procesos</h4><ul>
+          <li><strong>Curva de saturación:</strong> límite del 100 % de humedad relativa. Sobre ella, bulbo seco, bulbo húmedo y punto de rocío coinciden en el modelo.</li>
+          <li><strong>Calentamiento o enfriamiento sin condensación:</strong> se representa a ω constante; al enfriar por debajo del rocío puede aparecer condensado.</li>
+          <li><strong>Humidificación y deshumidificación:</strong> añaden o retiran vapor de la corriente; un enfriamiento evaporativo ideal se aproxima a entalpía constante.</li>
+          <li><strong>Mezcla de corrientes:</strong> su estado se obtiene con balances de aire seco, agua y energía, bajo los supuestos del proceso.</li>
+        </ul></article>
+      </div>
+      <p class="muted">Referencia técnica: <a href="https://handbook.ashrae.org/Handbooks/F25/SI/f25_ch01/f25_ch01_si.aspx">ASHRAE Handbook — Psychrometrics</a>. Algunas propiedades se calculan a partir del estado y no tienen una familia de líneas activable en esta carta.</p>
+    </section>
     <details><summary>Cómo leer las cartas</summary><p id="weekly-chart-help"></p></details>
   </div>
 </section>

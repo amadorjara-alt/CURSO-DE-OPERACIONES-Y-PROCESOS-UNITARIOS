@@ -536,6 +536,7 @@ function setSessionCharts(kind) {
   $('cartas-ingenieria').hidden = !kind;
   $('chart-enthalpy-note').hidden = kind !== 'air';
   $('chart-humidity-note').hidden = kind !== 'air';
+  $('psychrometric-guide').hidden = kind !== 'air';
   $('chart-apply').hidden = activity.type !== 'humidifier';
   if (!kind) return;
   const moody = kind === 'moody';

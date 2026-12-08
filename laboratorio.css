@@ -149,6 +149,10 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .chart-properties div{background:#091521;padding:9px 12px;border:1px solid #34526a;border-radius:8px}
 .chart-properties dt{font-size:13px;color:#b4cedf}
 .chart-properties dd{margin:2px 0;color:#83e6dd;font-weight:700}
+.psychrometric-guide{margin:22px 0 0;padding:20px;border:1px solid #34526a;border-radius:12px;background:#0b1927}
+.psychrometric-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.psychrometric-guide-grid article{padding:14px;border:1px solid #34526a;border-radius:9px;background:#102437}
+.psychrometric-guide-grid h4{margin:0 0 8px;color:#8de9de}.psychrometric-guide-grid ul{padding-left:1.2rem;margin:0}.psychrometric-guide-grid li{margin:8px 0;color:#c6d9e5;line-height:1.55}.psychrometric-guide-grid li::marker{color:#43d9c7}
 
 .model-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .model-actions button{padding:7px 9px}
