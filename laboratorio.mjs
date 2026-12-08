@@ -916,6 +916,8 @@ import('./src/maquetas.mjs?v=20261208-15').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);
+  const selectedPart = $('equipment-parts').querySelector('button[aria-pressed="true"]');
+  if(selectedPart) selectPart(Number(selectedPart.dataset.partIndex));
   calculate();
 }).catch(() => {
   $('weekly-view').textContent = 'La vista 3D requiere WebGL y acceso a Three.js. Puedes practicar con el esquema y los cálculos.';
