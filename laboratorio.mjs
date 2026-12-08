@@ -3,15 +3,12 @@ import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simula
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
-import { descripcionEquipo } from './src/equipos-teoria.mjs?v=20261208-1';
+import { descripcionEquipo } from './src/equipos-teoria.mjs?v=20261208-2';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
 function selectLessonView(view, focus = false) {
   $('semanas').dataset.lessonView = view;
-  $(view === 'theory' ? 'theory-model-slot' : 'practice-model-slot').append($('weekly-view'));
-  $('theory-run').textContent = $('weekly-run').textContent;
-  $('theory-run').setAttribute('aria-pressed', $('weekly-run').getAttribute('aria-pressed') || 'false');
   contentTabs.forEach(button => {
     const selected = button.id === 'lesson-tab-' + view;
     button.setAttribute('aria-selected', String(selected));
@@ -29,12 +26,7 @@ function selectPage(page) {
   if (page !== 'home') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 }
 contentTabs.forEach(button => button.addEventListener('click', () => selectLessonView(button.id.endsWith('theory') ? 'theory' : 'practice')));
-$('theory-run').addEventListener('click', () => {
-  $('weekly-run').click();
-  $('theory-run').textContent = $('weekly-run').textContent;
-  $('theory-run').setAttribute('aria-pressed', $('weekly-run').getAttribute('aria-pressed'));
-});
-$('theory-camera').addEventListener('click', () => $('weekly-camera').click());
+$('theory-camera').addEventListener('click', () => plant?.resetTheoryCamera());
 document.querySelector('.lesson-nav').addEventListener('keydown', event => {
   if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   event.preventDefault();
@@ -58,6 +50,24 @@ const buttons = new Map();
 const caseChoices = new Map();
 const saved = new Map();
 let current = 9, mode = 0, activity, inputs = [], plant;
+const theoryEquipmentByWeek = {
+  1:['grader','mixer','dryer','mill'], 2:['boiler'], 3:['humidifier','heater','mixer'],
+  4:['mixer','splitter','bypass'], 5:['reactor','reactor-combustion'],
+  6:['heater','exchanger'], 7:['evaporator','pump','exchanger'],
+  9:['pipe','pump','valve'], 10:['pump','pump-pd','fan','screw'],
+  11:['exchanger','heater','wall'], 12:['dryer','traydryer','fan'],
+  13:['column','absorber','crystal-evap','filterpress','rotary-filter','settler','centrifuge'],
+  14:['evaporator','screw','exchanger','valve']
+};
+function updateTheoryEquipment(kind) {
+  const [name, definition, use, parts] = descripcionEquipo(kind);
+  $('equipment-theory-title').textContent = name;
+  $('equipment-definition').textContent = definition;
+  $('equipment-use').textContent = use;
+  $('equipment-parts').replaceChildren(...parts.map(text => item('li',text)));
+  plant?.updateTheoryEquipment(kind);
+}
+$('theory-equipment-select').addEventListener('change', event => updateTheoryEquipment(event.target.value));
 let baseMetrics = new Map();
 const item = (tag, text) => {
   const element = document.createElement(tag);
@@ -754,11 +764,13 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
     $('s10-select').value = mode;
   }
   activity = cases ? cases[mode] : lesson;
-  const [equipoNombre,equipoDefinicion,equipoUso,equipoPartes] = descripcionEquipo(activity.type);
-  $('equipment-theory-title').textContent = equipoNombre;
-  $('equipment-definition').textContent = equipoDefinicion;
-  $('equipment-use').textContent = equipoUso;
-  $('equipment-parts').replaceChildren(...equipoPartes.map(text=>item('li',text)));
+  const equipmentTypes = theoryEquipmentByWeek[index+1] ?? [activity.type];
+  const theorySelect = $('theory-equipment-select');
+  const previous = theorySelect.dataset.week === String(index) ? theorySelect.value : '';
+  theorySelect.replaceChildren(...equipmentTypes.map(kind=>new Option(descripcionEquipo(kind)[0],kind)));
+  theorySelect.value = equipmentTypes.includes(previous) ? previous : equipmentTypes[0];
+  theorySelect.dataset.week = String(index);
+  updateTheoryEquipment(theorySelect.value);
   baseMetrics = new Map(activity.solve(activity.inputs.map(spec => spec.value)).metrics.map(metric => [metric.label,metric.value]));
   $('intro-guide').hidden = index !== 0;
   $('weekly-balance-panel').hidden = index === 0;
@@ -886,9 +898,10 @@ selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exerc
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261206-11').then(module => {
+import('./src/maquetas.mjs?v=20261208-12').then(module => {
   plant = module;
   plant.updatePlant(activity);
+  plant.updateTheoryEquipment($('theory-equipment-select').value);
   calculate();
 }).catch(() => {
   $('weekly-view').textContent = 'La vista 3D requiere WebGL y acceso a Three.js. Puedes practicar con el esquema y los cálculos.';
@@ -896,6 +909,5 @@ import('./src/maquetas.mjs?v=20261206-11').then(module => {
   $('weekly-camera').disabled = true;
   $('weekly-focus').disabled = true;
   $('weekly-equipment').disabled = true;
-  $('theory-run').disabled = true;
   $('theory-camera').disabled = true;
 });

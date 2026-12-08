@@ -870,3 +870,46 @@ export function setFlowSpeed(value) {
   // The animation is qualitative. No geometric scale or time calibration is implied.
   motion = Math.max(.35, Math.min(2.2, value));
 }
+
+// Visor independiente de un solo equipo, sin modificar el simulador de práctica.
+let theoryRenderer, theoryScene, theoryCamera, theoryControls, theoryModel;
+const theoryFrame = $('theory-model-view');
+try {
+  theoryRenderer = new T.WebGLRenderer({antialias:true});
+  theoryRenderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  theoryRenderer.outputColorSpace=T.SRGBColorSpace;
+  theoryRenderer.toneMapping=T.ACESFilmicToneMapping;
+  theoryRenderer.toneMappingExposure=1.22;
+  theoryFrame.replaceChildren(theoryRenderer.domElement);
+  theoryScene = new T.Scene();
+  theoryScene.background = new T.Color(0x14222e);
+  theoryScene.add(new T.HemisphereLight(0xfff4e5,0x617691,2.3));
+  const light=new T.DirectionalLight(0xffffff,2.7); light.position.set(3,7,5); theoryScene.add(light);
+  theoryCamera = new T.PerspectiveCamera(42,1,.1,100);
+  theoryCamera.position.set(4.4,3.2,5.4);
+  theoryControls = new OrbitControls(theoryCamera,theoryRenderer.domElement);
+  theoryControls.target.set(0,1,0); theoryControls.enableDamping=true; theoryControls.update(); theoryControls.saveState();
+  const resizeTheory=()=>{
+    const w=theoryFrame.clientWidth; if(!w)return;
+    const h=300; theoryRenderer.setSize(w,h); theoryCamera.aspect=w/h; theoryCamera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resizeTheory).observe(theoryFrame); resizeTheory();
+  theoryRenderer.setAnimationLoop(()=>{
+    if(!theoryFrame.clientWidth)return;
+    theoryControls.update(); theoryRenderer.render(theoryScene,theoryCamera);
+  });
+} catch {
+  theoryFrame.textContent='El modelo 3D no está disponible en este navegador; puedes consultar su descripción y partes.';
+}
+export function updateTheoryEquipment(kind){
+  if(!theoryScene)return;
+  if(theoryModel){
+    theoryScene.remove(theoryModel);
+    theoryModel.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});
+  }
+  const actual={absorber:'column','crystal-evap':'reactor',splitter:'valve',bypass:'valve'}[kind] ?? kind;
+  theoryModel=new T.Group(); theoryScene.add(theoryModel);
+  machine(theoryModel,actual);
+  theoryControls.reset();
+}
+export function resetTheoryCamera(){theoryControls?.reset();}
