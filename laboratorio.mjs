@@ -673,11 +673,31 @@ function calculate() {
   renderRoute(solution.streams);
   renderBalanceSheet(solution.balance);
   renderOverview(values,solution);
+  renderDiagramValues(values,solution);
   refreshGuide(solution);
   renderCycle(solution.cycle);
   setChartCase(activity.chart, { point:solution.chartPoint, airChart:solution.airChart });
   plant?.setFlowSpeed(values[0] / activity.inputs[0].value);
   saved.set(current+':'+mode, values);
+}
+
+function renderDiagramValues(values=[], solution=null) {
+  for (const id of ['intro-diagram-values','weekly-diagram-values']) {
+    const target = $(id); target.replaceChildren();
+    if (!solution) continue;
+    const title = item('h4','Valores del diagrama');
+    const help = item('p','Los valores cambian al modificar los datos del ejercicio.'); help.className='muted';
+    const grid = item('div'); grid.className='diagram-value-grid';
+    const section = (heading, rows) => {
+      const block=item('section'), h=item('h5',heading), list=item('dl');
+      rows.forEach(([label,value])=>{const row=item('div');row.append(item('dt',label),item('dd',value));list.append(row);});
+      block.append(h,list);return block;
+    };
+    const inputsShown = activity.inputs.map((spec,i)=>[spec.label,format.format(values[i])+(spec.unit && spec.unit !== '—' ? ' '+spec.unit : '')]);
+    const outputsShown = solution.metrics.map(({label,value,unit})=>[label,format.format(value)+(unit && unit !== '—' ? ' '+unit : '')]);
+    grid.append(section('Datos de entrada',inputsShown),section('Resultados calculados',outputsShown));
+    target.append(title,help,grid);
+  }
 }
 
 function error(message) {
@@ -687,6 +707,7 @@ function error(message) {
   renderRoute();
   renderBalanceSheet(null);
   renderOverview();
+  renderDiagramValues();
   renderCycle(null);
   refreshGuide(null);
 }

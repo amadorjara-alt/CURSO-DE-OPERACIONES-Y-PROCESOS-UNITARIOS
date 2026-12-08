@@ -96,6 +96,12 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .formula-terms{margin:0;padding-left:1.4rem;color:#c6d9e5;line-height:1.65;font-size:.94rem}
 .formula-terms li{padding-left:.15rem;margin:.25rem 0}
 .formula-terms li::marker{color:#43d9c7}
+.diagram-values{margin-top:18px;padding-top:14px;border-top:1px solid #34526a}
+.diagram-values h4{margin:0 0 4px}.diagram-values h5{margin:0 0 8px;color:#9be9e0;font-size:.9rem}
+.diagram-values p{margin:0 0 10px}.diagram-value-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.diagram-value-grid section{margin:0;padding:12px;border-radius:8px;background:#0b1927;border:1px solid #34526a}
+.diagram-value-grid dl{margin:0}.diagram-value-grid dl>div{display:flex;gap:12px;justify-content:space-between;padding:6px 0;border-bottom:1px solid #25394c}
+.diagram-value-grid dl>div:last-child{border:0}.diagram-value-grid dt{color:#bed0dc}.diagram-value-grid dd{margin:0;text-align:right;color:#eaf8fa;font-weight:700;white-space:nowrap}
 #semanas[data-lesson-view="theory"] #weekly-work>section:not(.lesson-theory),
 #semanas[data-lesson-view="theory"] #weekly-work>div.work,
 #semanas[data-lesson-view="theory"] #weekly-work>div.panel,
