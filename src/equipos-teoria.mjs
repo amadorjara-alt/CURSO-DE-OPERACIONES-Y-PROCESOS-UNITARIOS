@@ -41,6 +41,36 @@ distillation:['Columna de destilación','Columna que separa componentes aprovech
 });
 const aliases={bypass:'pipe',recycle:'pipe',purge:'pipe',splitter:'column',distillation:'column','compressor-multi':'screw','fan-axial':'fan','fan-mixed':'fan','compressor-piston':'screw','compressor-centrifugal':'screw','compressor-axial':'screw'};
 export function descripcionEquipo(type){return equipos[type] || equipos[aliases[type]] || equipos.column;}
+export function descripcionParte(nombre){
+  const reglas=[
+    [/tela|medio filtrante/i,'Forma la barrera porosa que retiene partículas mientras permite el paso del filtrado.'],
+    [/placas/i,'Las placas sostienen el medio filtrante o forman canales de intercambio según el equipo.'],
+    [/tolva/i,'Recibe el material y lo guía hacia la etapa de procesamiento.'],
+    [/impulsor|rodete/i,'Elemento giratorio que transfiere energía al fluido; normalmente está dentro de la carcasa.'],
+    [/rotor|engranajes/i,'Mecanismo giratorio que participa en la transformación o el desplazamiento del material.'],
+    [/agitador|sistema de mezcla/i,'Promueve el movimiento y contacto de los materiales dentro del recipiente.'],
+    [/motor|eje/i,'Aporta y transmite movimiento mecánico al elemento de trabajo.'],
+    [/quemador/i,'Introduce y mezcla combustible y oxidante para sostener la combustión en la cámara.'],
+    [/chimenea/i,'Conduce gases de combustión hacia la descarga; su configuración depende de la instalación.'],
+    [/vapor/i,'Conexión por la que circula vapor; su función de entrada o salida depende del proceso.'],
+    [/evaporador/i,'Absorbe calor del medio que se quiere enfriar y permite la evaporación del refrigerante.'],
+    [/condensador/i,'Transfiere calor al medio de enfriamiento y favorece la condensación del vapor.'],
+    [/compresor/i,'Eleva la presión del gas mediante aporte de trabajo mecánico.'],
+    [/calent|intercambio|enfriamiento|aislamiento/i,'Favorece la transferencia de calor o reduce las pérdidas, según la función indicada en el componente.'],
+    [/sensor|instrument|control|tomas de presión/i,'Permite medir o regular una variable de operación como presión, temperatura o caudal.'],
+    [/succión|entrada|alimentación|admisión/i,'Es el punto por el que ingresa la corriente o material al equipo.'],
+    [/descarga|salida/i,'Es la conexión por la que sale la corriente o el material procesado.'],
+    [/carcasa|cuerpo|recipiente|cámara|tanque|cuba/i,'Contiene o protege la zona donde ocurre la operación; su construcción depende del fluido y del diseño.'],
+    [/bastidor|soporte/i,'Sostiene el equipo y contribuye a mantener alineados sus componentes.'],
+    [/válvula|restricción/i,'Regula el paso de fluido o provoca una caída de presión según su función.'],
+    [/tubería|conexiones|bridas/i,'Conduce el fluido y permite conectar equipos y accesorios de forma desmontable cuando corresponde.'],
+    [/junta|sello/i,'Ayuda a evitar fugas entre superficies o zonas de contacto.'],
+    [/bandeja/i,'Sostiene y distribuye el material dentro de la cámara de secado.'],
+    [/superficie de clasificación/i,'Separa materiales según el criterio del equipo, por ejemplo, su tamaño.'],
+    [/filtro|rascador/i,'Interviene en la retención o retirada de sólidos durante la separación.']
+  ];
+  return reglas.find(([patron])=>patron.test(nombre))?.[1] ?? 'Forma parte de este equipo y contribuye a la operación indicada. Su diseño y ubicación varían según el fabricante.';
+}
 export function esquemaEquipo(tipo){
 const common='<rect x="5" y="5" width="310" height="170" rx="16" fill="#102b3b" stroke="#345c70"/><path d="M28 90h45m175 0h43" stroke="#78ded2" stroke-width="5"/><path d="M65 83l10 7-10 7M283 83l10 7-10 7" fill="none" stroke="#78ded2" stroke-width="3"/>';
 const shapes={tanque:'<rect x="105" y="35" width="110" height="112" rx="35" fill="#8fa7ad" stroke="#d7e5e6" stroke-width="3"/><path d="M160 22v96m-24-27h48m-40 15h32" stroke="#345c70" stroke-width="5"/><rect x="145" y="16" width="30" height="18" rx="3" fill="#dce6e5"/>',columna:'<rect x="132" y="22" width="56" height="137" rx="25" fill="#9aafb2" stroke="#d7e5e6" stroke-width="3"/><path d="M136 55h48M136 85h48M136 115h48" stroke="#44636c" stroke-width="4"/><path d="M160 22V10m0 149v12" stroke="#d7e5e6" stroke-width="5"/>',bomba:'<circle cx="155" cy="90" r="46" fill="#96acb0" stroke="#e3eeea" stroke-width="3"/><circle cx="155" cy="90" r="20" fill="#425f68"/><path d="M155 45v25m45 20h-25m-20 45v-25m-45-20h25" stroke="#d8e5e5" stroke-width="5"/><rect x="206" y="69" width="52" height="42" rx="7" fill="#748d94"/>',intercambiador:'<rect x="101" y="43" width="118" height="94" rx="8" fill="#93adb1" stroke="#d7e5e6" stroke-width="3"/><path d="M118 53v74m17-74v74m17-74v74m17-74v74m17-74v74m17-74v74" stroke="#4c6c75" stroke-width="6"/>',camara:'<rect x="92" y="35" width="135" height="112" rx="8" fill="#849da4" stroke="#d7e5e6" stroke-width="3"/><path d="M106 60h107M106 85h107M106 110h107" stroke="#3e6570" stroke-width="6"/>',calor:'<rect x="108" y="30" width="104" height="120" rx="20" fill="#91a8ad" stroke="#d7e5e6" stroke-width="3"/><path d="M130 116c-10-19 12-26 5-46 28 17 39 31 24 46 21-3 29-17 22-28 22 22 7 46-23 46-16 0-24-7-28-18z" fill="#f4a867"/>',tuberia:'<path d="M80 100h60V50h60v50h45" fill="none" stroke="#a5c1c5" stroke-width="21" stroke-linejoin="round"/><circle cx="140" cy="50" r="10" fill="#e6b66e"/>',ciclo:'<rect x="70" y="45" width="70" height="40" rx="7" fill="#91acb0"/><circle cx="214" cy="65" r="23" fill="#91acb0"/><rect x="180" y="112" width="70" height="32" rx="6" fill="#91acb0"/><path d="M140 65h51m23 23v24m-34 16h-75V85" fill="none" stroke="#78ded2" stroke-width="5"/>',linea:'<path d="M78 93h165" stroke="#78ded2" stroke-width="5"/><rect x="81" y="60" width="40" height="65" rx="5" fill="#99b1b4"/><rect x="141" y="50" width="45" height="85" rx="7" fill="#99b1b4"/><rect x="206" y="61" width="38" height="64" rx="5" fill="#99b1b4"/>'};

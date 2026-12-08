@@ -3,7 +3,7 @@ import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simula
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
-import { descripcionEquipo } from './src/equipos-teoria.mjs?v=20261208-2';
+import { descripcionEquipo, descripcionParte } from './src/equipos-teoria.mjs?v=20261208-3';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
@@ -64,9 +64,22 @@ function updateTheoryEquipment(kind) {
   $('equipment-theory-title').textContent = name;
   $('equipment-definition').textContent = definition;
   $('equipment-use').textContent = use;
-  $('equipment-parts').replaceChildren(...parts.map(text => item('li',text)));
+  $('equipment-parts').replaceChildren(...parts.map((text,index) => {
+    const li=item('li'), button=item('button',text); button.type='button';
+    button.setAttribute('aria-pressed','false'); button.dataset.partIndex=index;
+    button.addEventListener('click',()=>selectPart(index)); li.append(button); return li;
+  }));
+  $('equipment-part-detail').textContent='Elige una parte para conocer su función.';
   plant?.updateTheoryEquipment(kind);
 }
+function selectPart(index){
+  const parts=descripcionEquipo($('theory-equipment-select').value)[3];
+  if(!parts[index])return;
+  $('equipment-parts').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.partIndex)===index)));
+  $('equipment-part-detail').textContent=parts[index]+': '+descripcionParte(parts[index]);
+  plant?.selectTheoryPart(index);
+}
+$('theory-model-view').addEventListener('theory-part-click',event=>selectPart(event.detail));
 $('theory-equipment-select').addEventListener('change', event => updateTheoryEquipment(event.target.value));
 let baseMetrics = new Map();
 const item = (tag, text) => {
@@ -899,7 +912,7 @@ selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exerc
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261208-13').then(module => {
+import('./src/maquetas.mjs?v=20261208-14').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);

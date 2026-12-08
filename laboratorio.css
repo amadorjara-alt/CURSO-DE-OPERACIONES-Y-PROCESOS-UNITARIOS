@@ -96,6 +96,10 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 #theory-equipment-select{width:100%}
 .equipment-theory h4{font-size:1.1rem;margin:3px 0 9px;color:#eaf8fa}
 .equipment-theory p{margin:6px 0;color:#c6d9e5}.equipment-theory ul{padding-left:1.3rem;margin:5px 0 10px;color:#c6d9e5}.equipment-theory li::marker{color:#43d9c7}
+.equipment-theory #equipment-parts{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:8px 0}
+.equipment-theory #equipment-parts button{font-size:.8rem;padding:7px 10px;text-align:left}
+.equipment-theory #equipment-parts button[aria-pressed="true"]{border-color:#43d9c7;background:#174348;color:#fff}
+.equipment-theory .equipment-part-detail{padding:10px 12px;border-left:3px solid #43d9c7;background:#102b3b;border-radius:5px;min-height:46px}
 @media(max-width:620px){.equipment-theory{grid-template-columns:1fr}.equipment-illustration{max-width:320px}}
 .lesson-theory > #lesson-equations{display:none}
 .formula-definitions{display:grid;gap:10px;margin:12px 0 20px}

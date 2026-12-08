@@ -291,7 +291,12 @@ function machineBody(group, kind) {
       for (const x of [-.56, .56]) box(group, [.23, .46, .9], dark, x, .23, 0);
       break;
     case 'humidifier':
-      box(group, [1.8, 1.36, 1.35], dark, 0, .95, 0);
+      box(group, [1.8, 1.36, 1.35], 0x7d969a, 0, .95, 0);
+      for(const x of [-.79,.79])for(const z of [-.58,.58])box(group,[.07,1.4,.07],steel,x,.98,z);
+      box(group,[.70,.56,.025],0x435d65,0,1.07,.69);
+      box(group,[.60,.46,.015],0x9cbcc0,0,1.07,.71);
+      for(const x of [-1.02,1.02])flange(group,x,.91,0,.24,'x');
+      gauge(group,.66,1.55,.72,.10);
       for (const x of [-.55, -.18, .18, .55]) {
         cylinder(group, .04, .45, cold, [x, 1.75, .32]);
         object(group, new T.ConeGeometry(.13, .22, 12), accent, x, 1.43, .76).rotation.z = Math.PI;
@@ -447,9 +452,12 @@ function machineBody(group, kind) {
       line(group, [[0, 3.03, 0], [0, 3.46, 0], [.82, 3.46, 0]], accent);
       break;
     case 'grader':
-      box(group, [1.72, .32, 1.05], dark, 0, 1.02, 0);
+      box(group, [1.72, .32, 1.05], 0x738c90, 0, 1.02, 0);
       for (let i = 0; i < 7; i++) box(group, [.055, .04, .83], metal, -.63 + .21*i, 1.21, 0);
-      box(group, [1.2, .55, .88], accent, 0, .48, 0);
+      box(group, [1.2, .55, .88], 0x9bafb1, 0, .48, 0);
+      const feedHopper=object(group,new T.CylinderGeometry(.37,.12,.38,4),steel,-.65,1.56,0); feedHopper.rotation.y=Math.PI/4;
+      for(const x of [-.68,.68])for(const z of [-.35,.35])box(group,[.09,.45,.09],dark,x,.25,z);
+      box(group,[.25,.20,.27],dark,.75,.75,-.4);
       break;
     case 'rotary-filter':
       box(group,[2.05,.45,1.05],0x788f98,0,.42,0);
@@ -919,7 +927,28 @@ export function setFlowSpeed(value) {
 }
 
 // Visor independiente de un solo equipo, sin modificar el simulador de práctica.
-let theoryRenderer, theoryScene, theoryCamera, theoryControls, theoryModel;
+let theoryRenderer, theoryScene, theoryCamera, theoryControls, theoryModel, theoryMarkers=[];
+const theoryLocations={
+  pump:[[0,.87,.83],null,[0,.87,.53],[0,1.05,-.56],[1.13,1.45,.2]],
+  mixer:[[-1.05,2.37,0],[.62,1.2,0],null,[0,2.4,0],[.82,.91,0]],
+  reactor:[[.8,.91,0],[.62,1.2,0],null,[.7,1.4,0],[-.82,.91,0]],
+  evaporator:[[.60,1.2,0],[.27,.98,.9],[-.77,.91,0],[1.1,2.68,0],[.77,.91,0]],
+  pipe:[[0,.91,.24],[-1.5,.91,0],null,null,[1.5,1.58,.12]],
+  exchanger:[[-.76,1.45,.38],[0,1.10,.55],[.65,1.05,.6],null,null],
+  filterpress:[[0,1.2,.55],null,[.84,1.1,.6],[-.85,1.06,0],[0,.43,1.23]],
+  'rotary-filter':[[0,1.1,.58],null,[0,.42,.54],null,[0,1.6,.42]],
+  settler:[[.84,.86,0],null,null,[.84,1.19,0],[0,.23,0]],
+  traydryer:[[.89,1.1,.4],[0,.92,.7],[-1.05,1.49,-.2],null,[1.05,1.49,-.2]],
+  boiler:[[-1,1.03,0],[0,1.03,.65],null,[0,1.85,.23],[.56,2.64,0]],
+  dryer:[[-.95,1.03,0],[0,1.03,.68],null,null,[.95,1.03,0]],
+  column:[[.46,1.4,0],[-.62,.91,0],null,[.82,3.46,0],[.62,.91,0]],
+  mill:[[0,2.47,0],[0,1.65,.25],null,null,[.35,.88,.70]],
+  grader:[null,[0,1.21,.42],[0,.48,.44],null,null],
+  'pump-pd':[[-1.14,1.08,0],[0,1.1,-.3],[.34,1.07,.4],null,[1.14,1.08,0]],
+  fan:[[0,1,.39],[0,1,.36],[0,1,.22],null,[1.04,1.37,-.07]],
+  screw:[[ -.85,1.17,0],[0,1.17,.25],[0,.6,.52],null,[.85,1.17,0]],
+  centrifuge:[[0,1.20,.44],[0,.48,.48],null,null,null]
+};
 const theoryFrame = $('theory-model-view');
 try {
   theoryRenderer = new T.WebGLRenderer({antialias:true});
@@ -936,6 +965,13 @@ try {
   theoryCamera.position.set(4.4,3.2,5.4);
   theoryControls = new OrbitControls(theoryCamera,theoryRenderer.domElement);
   theoryControls.target.set(0,1,0); theoryControls.enableDamping=true; theoryControls.update(); theoryControls.saveState();
+  theoryRenderer.domElement.addEventListener('click',event=>{
+    const rect=theoryRenderer.domElement.getBoundingClientRect();
+    const ray=new T.Raycaster();
+    ray.setFromCamera({x:2*(event.clientX-rect.left)/rect.width-1,y:1-2*(event.clientY-rect.top)/rect.height},theoryCamera);
+    const hit=ray.intersectObjects(theoryMarkers,false)[0];
+    if(hit) theoryFrame.dispatchEvent(new CustomEvent('theory-part-click',{detail:hit.object.userData.partIndex}));
+  });
   const resizeTheory=()=>{
     const w=theoryFrame.clientWidth; if(!w)return;
     const h=300; theoryRenderer.setSize(w,h); theoryCamera.aspect=w/h; theoryCamera.updateProjectionMatrix();
@@ -957,6 +993,15 @@ export function updateTheoryEquipment(kind){
   const actual={absorber:'column','crystal-evap':'reactor',splitter:'valve',bypass:'valve'}[kind] ?? kind;
   theoryModel=new T.Group(); theoryScene.add(theoryModel);
   machine(theoryModel,actual);
+  theoryMarkers=[];
+  (theoryLocations[kind] ?? []).forEach((position,index)=>{
+    if(!position)return;
+    const marker=object(theoryModel,new T.SphereGeometry(.09,16,12),0x69d9d0,...position);
+    marker.material.emissive.setHex(0x124b47);marker.userData.partIndex=index;theoryMarkers.push(marker);
+  });
   theoryControls.reset();
+}
+export function selectTheoryPart(index){
+  theoryMarkers.forEach(marker=>{const chosen=marker.userData.partIndex===index; marker.material.color.setHex(chosen?0xffc567:0x69d9d0);marker.scale.setScalar(chosen?1.35:1);});
 }
 export function resetTheoryCamera(){theoryControls?.reset();}
