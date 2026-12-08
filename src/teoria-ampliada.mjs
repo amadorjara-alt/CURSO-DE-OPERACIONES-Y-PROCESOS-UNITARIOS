@@ -13,3 +13,85 @@ export const ampliacion = {
 13:{ideas:['La destilación aprovecha diferencias de volatilidad; la absorción transfiere un soluto del gas al líquido; la filtración y la sedimentación separan fases mediante mecanismos distintos.','En cristalización la sobresaturación impulsa la formación de cristales. Pureza es composición del producto; recuperación es fracción del componente alimentado que llega al producto.'],formulas:[['F = P + R','F: alimentación; P: producto; R: residuo o segunda salida, en la misma unidad de caudal.'],['F x_F = P x_P + R x_R','xF, xP y xR: fracciones másicas del componente conservado en cada corriente.'],['A = M + C + E','A: alimentación; M: licor madre; C: cristales; E: solvente evaporado.'],['A x_A = M x_M + C','xA y xM: fracciones de soluto; supone cristales de soluto puro y vapor sin soluto.']]},
 14:{ideas:['El refrigerante absorbe calor en el evaporador, recibe trabajo en el compresor, cede calor en el condensador y se expande en la válvula.','El COP compara el efecto frigorífico con el trabajo de compresión; no es una eficiencia limitada necesariamente a 100 %.'],formulas:[['h_4 = h_3','h3 y h4: entalpías específicas antes y después de la válvula. Se aproxima expansión isoentálpica sin intercambio de calor apreciable.'],['Q̇_e = ṁ(h_1−h_4)','Q̇e: capacidad frigorífica; ṁ: flujo de refrigerante; h1 y h4: entalpías a la salida y entrada del evaporador.'],['Ẇ_c = ṁ(h_2−h_1)','Ẇc: potencia transferida al refrigerante por el compresor; h1 y h2: entalpías de entrada y salida.'],['Q̇_c = Q̇_e + Ẇ_c','Q̇c: calor rechazado en el condensador; balance para un ciclo idealizado sin otras pérdidas.'],['COP = Q̇_e/Ẇ_c','COP: coeficiente de desempeño frigorífico; relaciona la capacidad de enfriamiento con la potencia de compresión.']]}
 };
+
+// Desarrollo adicional: conceptos y habilidades que se deben reconocer en cada tema.
+const fundamentos = {
+1:[
+'Operación unitaria: etapa física que modifica una propiedad del material, por ejemplo, tamaño, temperatura o composición. Proceso unitario: etapa en la que una reacción transforma sustancias en otras.',
+'Corriente y caudal: una corriente representa material que entra o sale; su caudal indica la cantidad transportada por unidad de tiempo. Un caudal másico se expresa, por ejemplo, en kg/h.',
+'Sistema y frontera: primero se decide qué equipos se estudian en conjunto. Las corrientes entre equipos quedan dentro del sistema; solo las que atraviesan la frontera aparecen en su balance global.',
+'Estado estacionario significa que las propiedades y el inventario no cambian con el tiempo; transitorio significa que sí pueden cambiar. Identificar el régimen evita suponer acumulación cero sin justificación.'
+],
+2:[
+'Combustión: reacción de un combustible con un oxidante, generalmente oxígeno del aire. En la combustión completa de hidrocarburos se forman principalmente dióxido de carbono y agua.',
+'Poder calorífico: energía liberada por unidad de combustible. El PCS incluye la energía recuperable al condensar el agua de los productos; el PCI considera el agua como vapor.',
+'Aire estequiométrico es el mínimo teórico de oxígeno para la combustión completa; el exceso de aire es la cantidad adicional suministrada. Demasiado exceso puede aumentar las pérdidas en gases calientes.',
+'Eficiencia térmica: relación entre energía útil y energía aportada sobre una misma base. Conviene distinguir pérdidas por gases, radiación y combustión incompleta sin atribuirles valores no medidos.'
+],
+3:[
+'Aire seco y vapor: el aire húmedo es una mezcla; su razón de humedad es la masa de vapor dividida entre la masa de aire seco, no entre la masa total de mezcla.',
+'Humedad relativa: compara la presión parcial del vapor con la presión de saturación a la misma temperatura. Una humedad relativa de 100 % indica saturación bajo las condiciones consideradas.',
+'Temperatura de bulbo seco es la temperatura ordinaria del aire; el bulbo húmedo refleja el efecto del enfriamiento por evaporación. El punto de rocío señala cuándo comienza la condensación al enfriar.',
+'En una carta psicrométrica se ubica un estado mediante dos propiedades independientes y la presión. De ese estado se pueden leer humedad, entalpía y otras propiedades aproximadas; primero hay que revisar sus unidades.'
+],
+4:[
+'Un balance de materia expresa la conservación de masa: entrada menos salida más generación menos consumo es igual a acumulación. Para masa total no se genera ni destruye masa mediante una reacción química ordinaria.',
+'En un mezclador, las masas de cada componente se suman antes de calcular la composición final. En un separador, las composiciones de las salidas pueden ser diferentes a la alimentación.',
+'Fracción másica es la masa de un componente dividida entre la masa total de la corriente. Para trabajar con ecuaciones, 20 % se escribe 0,20.',
+'Una derivación o bypass conduce una parte de la alimentación alrededor de una operación. El balance del divisor y el del mezclador permiten seguir cada fracción y recomponer la salida.'
+],
+5:[
+'Una reacción química debe escribirse balanceada para conservar los átomos de cada elemento. Sus coeficientes indican proporciones molares, no directamente proporciones en masa.',
+'Reactivo limitante es el que se agota primero en el escenario estequiométrico. Se identifica comparando las cantidades alimentadas divididas entre sus coeficientes de consumo.',
+'Conversión mide qué fracción del reactivo elegido ha reaccionado; rendimiento y selectividad responden a preguntas distintas sobre producto deseado y productos alternativos.',
+'El balance de cada especie incluye consumo o formación. Los inertes no reaccionan, pero sí participan en las corrientes y pueden afectar la composición de salida.'
+],
+6:[
+'La energía puede cruzar la frontera como calor, trabajo o energía transportada por la materia. La convención de signos debe definirse antes de plantear el balance.',
+'Entalpía es una propiedad útil para describir la energía transportada por un fluido en flujo. Se usan diferencias de entalpía y una referencia coherente entre estados.',
+'Calor sensible cambia la temperatura sin cambio de fase; calor latente está asociado a un cambio de fase, como vaporización o condensación.',
+'Un proceso exotérmico libera energía térmica al entorno; uno endotérmico la absorbe. El signo de la entalpía de reacción depende de la convención y de las condiciones.'
+],
+7:[
+'En un evaporador, parte del solvente se vaporiza y la solución remanente puede concentrarse. El balance de soluto exige aclarar si este permanece en el líquido o si existe arrastre.',
+'El balance de masa determina las cantidades de concentrado y vapor; el balance de energía estima la carga térmica a partir de las entalpías de las corrientes y de las pérdidas consideradas.',
+'La recirculación devuelve una corriente interna a una etapa anterior. No debe contarse como entrada externa al cerrar el balance global si el lazo queda dentro de la frontera.',
+'Una purga retira parte de una corriente del sistema para evitar acumulación. Para distinguirla del producto es útil dibujar primero todas las corrientes y sus sentidos.'
+],
+9:[
+'Caudal volumétrico es el volumen que atraviesa una sección por unidad de tiempo; caudal másico es la masa por unidad de tiempo. Se relacionan mediante la densidad.',
+'La velocidad media depende del caudal y del área interna de la tubería. En un tramo de menor sección, un líquido incompresible aumenta su velocidad para conservar el caudal.',
+'El número de Reynolds ayuda a identificar el régimen. En tuberías circulares, valores bajos suelen asociarse a flujo laminar y valores altos a turbulento; existe una región de transición.',
+'Las pérdidas de carga representan la energía mecánica disipada por fricción. Se distinguen pérdidas en tramos rectos y pérdidas en accesorios; el factor de Darcy no debe confundirse con el de Fanning.'
+],
+10:[
+'Una bomba centrífuga transfiere energía al líquido mediante un impulsor; una bomba de desplazamiento positivo mueve volúmenes mediante cámaras, engranajes u otro mecanismo.',
+'La altura manométrica expresa la energía añadida por unidad de peso del fluido. La curva de la bomba debe compararse con la curva del sistema para identificar el punto de operación.',
+'Un ventilador y un compresor mueven gases, pero para una compresión importante se debe considerar el cambio de densidad y de estado. Las presiones de una relación de compresión son absolutas.',
+'La cavitación puede ocurrir cuando la presión local cae y se forman burbujas de vapor. Para evaluarla se comparan el NPSH disponible y el requerido en las condiciones de operación.'
+],
+11:[
+'Conducción: transferencia de energía por un gradiente de temperatura en un medio. En una pared plana, la resistencia crece con el espesor y disminuye al aumentar conductividad y área.',
+'Convección: intercambio entre una superficie y un fluido en movimiento. Su coeficiente depende, entre otros factores, del flujo, la geometría y las propiedades del fluido.',
+'Radiación térmica: transferencia mediante ondas electromagnéticas; no necesita un medio material. En expresiones radiativas deben usarse temperaturas absolutas en kelvin.',
+'En un intercambiador, el arreglo en paralelo o contracorriente determina las diferencias de temperatura de los extremos. La diferencia media logarítmica se calcula con el emparejamiento correcto.'
+],
+12:[
+'Secado es la eliminación de humedad de un sólido mediante transferencia de calor y masa. El aire suele aportar energía y transportar el vapor retirado, aunque existen otros métodos.',
+'La humedad en base húmeda divide la masa de agua entre la masa total húmeda; en base seca la divide entre la masa de sólido seco. No se deben intercambiar ambas definiciones.',
+'La masa de sólido seco puede tomarse constante si no hay pérdidas de sólidos. Con esa base se determinan la masa final del producto y el agua retirada.',
+'El balance del aire usa caudal de aire seco y diferencia de razón de humedad. El calor latente estimado no incluye necesariamente calentamiento del sólido, del equipo o pérdidas al ambiente.'
+],
+13:[
+'Destilación separa componentes por diferencias de volatilidad; absorción transfiere un soluto gaseoso hacia un líquido. Las condiciones y el equilibrio determinan el alcance de la separación.',
+'Filtración retiene sólidos con un medio poroso; sedimentación utiliza la diferencia de densidad y gravedad; centrifugación intensifica la separación mediante rotación.',
+'Cristalización: formación de una fase sólida cristalina desde una solución sobresaturada. La sobresaturación puede generarse mediante enfriamiento o evaporación, según la solubilidad.',
+'Pureza es la proporción del componente deseado en el producto. Recuperación compara la cantidad del componente recuperado con la que entró en la alimentación; son indicadores diferentes.'
+],
+14:[
+'El evaporador absorbe calor y vaporiza el refrigerante; el compresor aumenta su presión; el condensador rechaza calor y la válvula reduce la presión antes de regresar al evaporador.',
+'La entalpía específica describe la energía de cada estado del refrigerante. La carta presión–entalpía ayuda a ubicar fases y cambios de estado, siempre con una misma referencia.',
+'Una válvula de expansión suele modelarse como isoentálpica si el calor, el trabajo y los cambios de energía cinética y potencial son despreciables.',
+'El COP frigorífico es la capacidad de enfriamiento dividida entre la potencia de compresión. Para cerrar el ciclo idealizado, el calor rechazado equivale al calor absorbido más el trabajo aportado.'
+]};
+for (const [semana, ideas] of Object.entries(fundamentos)) ampliacion[semana].ideas.push(...ideas);

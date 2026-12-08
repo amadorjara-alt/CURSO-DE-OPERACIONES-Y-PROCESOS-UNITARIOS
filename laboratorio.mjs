@@ -2,7 +2,7 @@ import { byId as $, format } from './src/dom.mjs?v=20261206-5';
 import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simuladores.mjs?v=20261206-9';
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
-import { ampliacion } from './src/teoria-ampliada.mjs?v=20261206-1';
+import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
