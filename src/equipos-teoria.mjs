@@ -31,6 +31,7 @@ wall:['Pared aislada','Conjunto de capas que ofrece resistencia al paso del calo
 Object.assign(equipos,{
 grader:['Equipo de limpieza y selección','Máquina que separa impurezas o clasifica granos por tamaño mediante una superficie de separación.','Acondicionar materias primas alimentarias antes de su transformación.',['Tolva','Superficie de clasificación','Bastidor','Salida de producto','Salida de impurezas'],'linea'],
 mill:['Molino','Equipo que reduce el tamaño de materiales mediante esfuerzos mecánicos.','Moler granos y preparar materias primas para operaciones posteriores.',['Tolva de alimentación','Cámara de molienda','Rotor o mecanismo de trituración','Motor','Descarga de producto'],'bomba'],
+crusher:['Triturador de mandíbulas','Equipo que reduce sólidos mediante compresión entre una mandíbula fija y otra móvil.','Trituración primaria de minerales, piedra y otros materiales frágiles; es un equipo referencial distinto del molino de granos.',['Tolva de alimentación','Mandíbula fija','Mandíbula móvil','Motor y transmisión','Salida de material'],'bomba'],
 valve:['Válvula de expansión','Dispositivo que reduce la presión de un fluido al pasar por una restricción controlada.','Regular el refrigerante entre el condensador y el evaporador.',['Cuerpo','Entrada','Restricción o mecanismo de regulación','Salida','Elemento de control'],'tuberia'],
 bypass:['Sistema con derivación','Conjunto de tuberías que divide una alimentación entre una ruta de tratamiento y otra que la rodea.','Regular la fracción que pasa por una etapa de tratamiento.',['Divisor','Rama de tratamiento','Rama de derivación','Mezclador','Válvulas y tuberías'],'linea'],
 recycle:['Sistema con recirculación','Configuración en la que una corriente de salida vuelve a una etapa anterior.','Recuperar material y mantener condiciones de proceso.',['Mezclador','Equipo de proceso','Separador','Línea de retorno','Conexiones'],'linea'],
@@ -43,6 +44,8 @@ const aliases={bypass:'pipe',recycle:'pipe',purge:'pipe',splitter:'column',disti
 export function descripcionEquipo(type){return equipos[type] || equipos[aliases[type]] || equipos.column;}
 export function descripcionParte(nombre){
   const reglas=[
+    [/mandíbula fija/i,'Superficie fija contra la que se comprime el material durante la trituración.'],
+    [/mandíbula móvil/i,'Superficie que se mueve respecto de la mandíbula fija y comprime el material.'],
     [/tela|medio filtrante/i,'Forma la barrera porosa que retiene partículas mientras permite el paso del filtrado.'],
     [/placas/i,'Las placas sostienen el medio filtrante o forman canales de intercambio según el equipo.'],
     [/tolva/i,'Recibe el material y lo guía hacia la etapa de procesamiento.'],

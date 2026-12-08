@@ -3,7 +3,7 @@ import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simula
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
-import { descripcionEquipo, descripcionParte } from './src/equipos-teoria.mjs?v=20261208-3';
+import { descripcionEquipo, descripcionParte } from './src/equipos-teoria.mjs?v=20261208-4';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
@@ -51,7 +51,7 @@ const caseChoices = new Map();
 const saved = new Map();
 let current = 9, mode = 0, activity, inputs = [], plant;
 const theoryEquipmentByWeek = {
-  1:['grader','mixer','dryer','mill'], 2:['boiler'], 3:['humidifier','heater','mixer'],
+  1:['grader','mixer','dryer','mill','crusher'], 2:['boiler'], 3:['humidifier','heater','mixer'],
   4:['mixer','splitter','bypass'], 5:['reactor','reactor-combustion'],
   6:['heater','exchanger'], 7:['evaporator','pump','exchanger'],
   9:['pipe','pump','valve'], 10:['pump','pump-pd','fan','screw'],
@@ -912,7 +912,7 @@ selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exerc
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261208-16').then(module => {
+import('./src/maquetas.mjs?v=20261208-17').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);

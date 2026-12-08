@@ -490,6 +490,12 @@ function machineBody(group, kind) {
       markNewParts(group,0,()=>{const feedHopper=object(group,new T.CylinderGeometry(.37,.12,.38,4),steel,-.65,1.56,0); feedHopper.rotation.y=Math.PI/4;});
       for(const x of [-.68,.68])for(const z of [-.35,.35])box(group,[.09,.45,.09],dark,x,.25,z);
       box(group,[.25,.20,.27],dark,.75,.75,-.4);
+      for(const z of [-.56,.56])box(group,[1.8,.12,.08],steel,0,1.26,z);
+      for(const x of [-.76,.76])for(const z of [-.40,.40]){
+        for(let i=0;i<4;i++)ring(group,.07,.014,x,.47+i*.045,z,'y',dark);
+      }
+      markNewParts(group,3,()=>{const chute=box(group,[.32,.10,.42],steel,.87,.77,.20);chute.rotation.z=-.32;});
+      markNewParts(group,4,()=>{const chute=box(group,[.28,.10,.36],dark,.87,.57,-.28);chute.rotation.z=-.32;});
       break;
     case 'rotary-filter':
       box(group,[2.05,.45,1.05],0x788f98,0,.42,0);
@@ -541,6 +547,25 @@ function machineBody(group, kind) {
       ring(group,.19,.025,.35,.88,.70,'z',steel);
       cylinder(group,.035,.025,0x37a25e,[-.46,1.02,.49],'z');
       cylinder(group,.035,.025,0xc84b40,[-.36,1.02,.49],'z');
+      markNewParts(group,3,()=>{
+        cylinder(group,.14,.39,0x536b70,[-.42,.44,-.31],'x');
+        for(let i=0;i<4;i++)ring(group,.15,.008,-.56+i*.08,.44,-.31,'x',steel);
+      });
+      break;
+    case 'crusher':
+      // Triturador de mandíbulas referencial; no forma parte del flujo de quinua.
+      box(group,[1.55,.18,1.04],dark,0,.10,0);
+      for(const x of [-.62,.62])box(group,[.14,1.12,.72],steel,x,.65,0);
+      markNewParts(group,0,()=>{
+        const hopper=object(group,new T.CylinderGeometry(.62,.38,.48,4),0xb6c2c2,0,1.72,0);hopper.rotation.y=Math.PI/4;
+        box(group,[.92,.055,.92],steel,0,1.98,0);
+      });
+      markNewParts(group,1,()=>{const jaw=box(group,[.22,.85,.76],0x91a5a7,-.30,1.15,0);jaw.rotation.z=-.16;
+        for(let i=0;i<7;i++){const tooth=box(group,[.06,.055,.68],dark,-.20,.82+i*.11,0);tooth.rotation.z=-.16;}});
+      markNewParts(group,2,()=>{const jaw=box(group,[.22,.85,.76],0x718b90,.30,1.15,0);jaw.rotation.z=.16;
+        for(let i=0;i<7;i++){const tooth=box(group,[.06,.055,.68],0xb3c3c2,.20,.82+i*.11,0);tooth.rotation.z=.16;}});
+      markNewParts(group,3,()=>{motor(group,.86,.55,-.20);cylinder(group,.18,.48,steel,[.55,.75,-.35],'x');});
+      markNewParts(group,4,()=>{const chute=box(group,[.60,.18,.60],steel,0,.46,0);chute.rotation.z=-.12;});
       break;
     case 'valve':
       for (const sign of [-1, 1]) {
@@ -958,7 +983,7 @@ export function setFlowSpeed(value) {
 }
 
 // Visor independiente de un solo equipo, sin modificar el simulador de práctica.
-let theoryRenderer, theoryScene, theoryCamera, theoryControls, theoryModel;
+let theoryRenderer, theoryScene, theoryCamera, theoryControls, theoryModel, theoryShellPart=null, theoryHiddenInlet=null;
 const theoryFrame = $('theory-model-view');
 try {
   theoryRenderer = new T.WebGLRenderer({antialias:true});
@@ -1004,7 +1029,9 @@ export function updateTheoryEquipment(kind){
   const actual={absorber:'column','crystal-evap':'reactor',splitter:'valve',bypass:'valve'}[kind] ?? kind;
   theoryModel=new T.Group(); theoryScene.add(theoryModel);
   machine(theoryModel,actual);
+  theoryShellPart=null;theoryHiddenInlet=null;
   if(kind==='pump'){
+    theoryShellPart=2;theoryHiddenInlet=0;
     // Corte didáctico: el impulsor solo se revela cuando se selecciona.
     markNewParts(theoryModel,1,()=>{
       cylinder(theoryModel,.13,.10,steel,[0,.87,.46],'z');
@@ -1015,6 +1042,18 @@ export function updateTheoryEquipment(kind){
       }
     });
     theoryModel.children.filter(node=>node.userData.theoryPart===1).forEach(node=>{node.userData.internalPart=true;node.visible=false;});
+  }
+  if(kind==='mill'){
+    theoryShellPart=1;
+    markNewParts(theoryModel,2,()=>{
+      cylinder(theoryModel,.10,.09,steel,[0,1.65,.23],'z');
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        const blade=box(theoryModel,[.09,.25,.07],steel,.17*Math.sin(a),1.65+.17*Math.cos(a),.23);
+        blade.rotation.z=-a-.25;
+      }
+    });
+    theoryModel.children.filter(node=>node.userData.theoryPart===2).forEach(node=>{node.userData.internalPart=true;node.visible=false;});
   }
   theoryModel.traverse(node=>{if(node.isMesh){node.userData.originalOpacity=node.material.opacity;node.userData.originalTransparent=node.material.transparent;}});
   theoryControls.reset();
@@ -1028,10 +1067,10 @@ export function selectTheoryPart(index){
     const chosen=node.userData.theoryPart===index;
     if(chosen)found=true;
     if(node.userData.internalPart)node.visible=chosen;
-    else if(internal && node.userData.theoryPart===0)node.visible=false;
+    else if(internal && node.userData.theoryPart===theoryHiddenInlet)node.visible=false;
     else node.visible=true;
-    node.material.transparent=internal && node.userData.theoryPart===2 ? true : node.userData.originalTransparent;
-    node.material.opacity=internal && node.userData.theoryPart===2 ? .18 : node.userData.originalOpacity;
+    node.material.transparent=internal && node.userData.theoryPart===theoryShellPart ? true : node.userData.originalTransparent;
+    node.material.opacity=internal && node.userData.theoryPart===theoryShellPart ? .18 : node.userData.originalOpacity;
     node.material.emissive?.setHex(chosen?0x51400c:0);
   });
   return found;
