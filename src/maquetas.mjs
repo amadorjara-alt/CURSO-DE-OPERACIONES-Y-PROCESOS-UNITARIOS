@@ -264,6 +264,13 @@ function platePack(group, color) {
   }
   box(group,[1.55,.07,.09],steel,0,1.85,0);
   box(group,[.12,.32,.12],dark,.68,1.70,0);
+  for(const x of [-.54,.54])for(const z of [-.44,.44]){
+    box(group,[.22,.06,.23],steel,x,.035,z);
+    cylinder(group,.035,.045,dark,[x,.08,z]);
+  }
+  for(const x of [-.54,.54])for(const y of [.62,.90,1.18,1.46]){
+    markNewParts(group,1,()=>rod(group,[x,y,-.40],[x,y+.18,.40],.008,0x708b91));
+  }
 }
 
 
@@ -295,8 +302,16 @@ function machineBody(group, kind) {
       cylinder(group, .11, .53, accent, [0, 2.02, 0]); break;
     case 'boiler':
       markNewParts(group,1,()=>cylinder(group, .65, 1.9, dark, [0, 1.03, 0], 'x'));
-      markNewParts(group,0,()=>cylinder(group, .49, .16, hot, [-1, 1.03, 0], 'x'));
+      markNewParts(group,0,()=>{
+        cylinder(group, .49, .16, 0x89999a, [-1, 1.03, 0], 'x');
+        cylinder(group, .26, .30, 0x66777a, [-1.22, 1.03, 0], 'x');
+        cylinder(group, .14, .06, dark, [-1.40, 1.03, 0], 'x');
+        ring(group,.43,.025,-1.10,1.03,0,'x',steel);
+      });
       markNewParts(group,4,()=>cylinder(group, .19, 1.28, metal, [.56, 2, 0]));
+      markNewParts(group,3,()=>{cylinder(group,.09,.25,steel,[0,1.79,0]);flange(group,0,1.91,0,.13,'y');});
+      markNewParts(group,2,()=>{cylinder(group,.09,.25,steel,[.70,.63,.55],'z');flange(group,.70,.63,.69,.13,'z');});
+      for(const x of [-.70,0,.70])ring(group,.66,.018,x,1.03,0,'x',0x8b9fa2);
       for (const x of [-.56, .56]) box(group, [.23, .46, .9], dark, x, .23, 0);
       break;
     case 'humidifier':
@@ -345,7 +360,16 @@ function machineBody(group, kind) {
       }
       break;
     case 'pump':
-      markNewParts(group,2,()=>cylinder(group, .58, .53, 0x718b91, [0, .87, .23], 'z'));
+      markNewParts(group,2,()=>{
+        // Carcasa tipo voluta: silueta excéntrica y descarga tangencial.
+        const shape=new T.Shape();
+        shape.moveTo(-.49,.56);shape.bezierCurveTo(-.69,.83,-.50,1.39,-.04,1.45);
+        shape.bezierCurveTo(.24,1.49,.48,1.40,.62,1.19);
+        shape.lineTo(.73,1.11);shape.lineTo(.54,.93);
+        shape.bezierCurveTo(.59,.57,.29,.29,-.05,.30);shape.bezierCurveTo(-.28,.31,-.42,.39,-.49,.56);
+        const volute=object(group,new T.ExtrudeGeometry(shape,{depth:.48,bevelEnabled:true,bevelSize:.035,bevelThickness:.025,bevelSegments:3,curveSegments:20}),0x718b91,0,0,-.02);
+        volute.userData.theoryPart=2;
+      });
       markNewParts(group,0,()=>{cylinder(group, .22, .35, metal, [0, .87, .59], 'z');flange(group,0,.87,.81,.28,'z');});
       markNewParts(group,3,()=>motor(group, 0,.87,-.55));
       markNewParts(group,4,()=>line(group, [[.43, 1.1, .2], [.73, 1.45, .2], [1.13, 1.45, .2]], metal, .14));
