@@ -28,5 +28,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Esperar disponibilidad del archivo publicado
+        run: sleep 20
       - uses: actions/deploy-pages@v5
         id: deployment
