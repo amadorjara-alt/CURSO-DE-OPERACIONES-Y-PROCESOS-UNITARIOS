@@ -24,7 +24,7 @@ jobs:
           mkdir -p _site/src _site/assets
           cp assets/logo-upch-final.png _site/assets/
           cp index.html styles.css laboratorio.css laboratorio.mjs _site/
-          cp src/dom.mjs src/calculos.mjs src/cartas.mjs src/simuladores.mjs src/maquetas.mjs src/teoria-ampliada.mjs src/equipos-teoria.mjs _site/src/
+          cp src/dom.mjs src/calculos.mjs src/cartas.mjs src/simuladores.mjs src/maquetas.mjs src/teoria-ampliada.mjs src/equipos-teoria.mjs src/quimica-teoria.mjs _site/src/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
