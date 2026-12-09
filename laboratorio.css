@@ -220,3 +220,6 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 #weekly-work>.work>*{min-width:0}
 #weekly-work .result{min-width:0;overflow-wrap:anywhere}
 @media(max-width:1000px){#weekly-work>.work{grid-template-columns:minmax(0,1fr)}}
+.chemistry-theory{margin:24px 0;padding:20px;border:1px solid #31546a;background:#0b202d;border-radius:14px}
+.chemistry-theory h4:first-child{margin-top:0}.chemistry-theory p{line-height:1.65}.chemistry-theory label{display:block;font-weight:700;margin:12px 0 6px}.chemistry-theory select{max-width:100%;width:100%;padding:10px;color:#e2f3f6;background:#173445;border:1px solid #537586;border-radius:8px}
+.reaction-card{margin-top:12px;padding:18px;background:#102b39;border:1px solid #416679;border-radius:10px}.reaction-card .eyebrow{margin:8px 0}.reaction-pattern,.reaction-example{text-align:center;font-size:1.2rem;padding:10px;color:#a9f2e6;overflow-wrap:anywhere}.reaction-example{color:#ffca9d}.reaction-energy svg{width:100%;max-width:650px;height:auto;display:block}.reaction-energy .muted,.chem-note{font-size:.9rem}.mass-flow-graphic{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0}.mass-box{padding:10px 14px;border:1px solid #518291;border-radius:8px;background:#173c49;text-align:center}.mass-arrow{color:#78ddce;font-size:1.5rem}

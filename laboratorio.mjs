@@ -1,3 +1,4 @@
+import { renderChemistry } from './src/quimica-teoria.mjs?v=20261209-1';
 import { byId as $, format } from './src/dom.mjs?v=20261206-5';
 import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simuladores.mjs?v=20261206-9';
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
@@ -802,6 +803,7 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('lesson-theory-title').textContent = theoryTitle;
   $('lesson-concept').textContent = concept;
   showEquation($('lesson-equations'),equations);
+  renderChemistry($('chemistry-theory'), index + 1);
   const detail = ampliacion[index + 1];
   $('lesson-key-concepts').replaceChildren(...(detail?.ideas ?? []).map(text => item('li',text)));
   $('lesson-formula-definitions').replaceChildren(...(detail?.formulas ?? []).map(([formula, explanation]) => {
