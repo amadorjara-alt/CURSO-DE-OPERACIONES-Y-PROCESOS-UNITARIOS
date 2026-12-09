@@ -1,4 +1,4 @@
-import { renderChemistry } from './src/quimica-teoria.mjs?v=20261209-1';
+import { renderChemistry } from './src/quimica-teoria.mjs?v=20261209-2';
 import { byId as $, format } from './src/dom.mjs?v=20261206-5';
 import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simuladores.mjs?v=20261206-9';
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
