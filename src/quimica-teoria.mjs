@@ -11,6 +11,21 @@ const entries = [
   {name:'Eliminación', form:'A–B → A=B + molécula pequeña', example:'C₂H₅OH → C₂H₄ + H₂O', meaning:'Una molécula pierde átomos o grupos y se forma un enlace múltiple. El etanol puede deshidratarse para producir eteno.', industrial:'Se ajustan temperatura y catalizador; después se separan el producto, el agua y las sustancias no reaccionadas.'},
   {name:'Reacción reversible y equilibrio', form:'A + B ⇌ C + D', example:'N₂ + 3 H₂ ⇌ 2 NH₃', meaning:'La reacción puede avanzar en ambos sentidos. En equilibrio las velocidades directa e inversa son iguales, aunque ambas continúan.', industrial:'La temperatura, la presión y la separación de producto afectan el equilibrio; la recirculación recupera reactivos.'}
 ];
+// Estados y cargas del ejemplo: las ecuaciones moleculares contienen especies neutras.
+const examples = [
+ ['2 H₂(g) + O₂(g) → 2 H₂O(l)', 'Todas las especies moleculares son neutras; el agua se representa como líquido para este ejemplo.'],
+ ['CaCO₃(s) → CaO(s) + CO₂(g)', 'Los sólidos iónicos se escriben como fórmulas globales neutras, sin cargas individuales.'],
+ ['Zn(s) + 2 HCl(ac) → ZnCl₂(ac) + H₂(g)', 'Ecuación iónica neta: Zn(s) + 2 H⁺(ac) → Zn²⁺(ac) + H₂(g). El Cl⁻ es espectador.'],
+ ['AgNO₃(ac) + NaCl(ac) → AgCl(s)↓ + NaNO₃(ac)', 'Ecuación iónica neta: Ag⁺(ac) + Cl⁻(ac) → AgCl(s). El Na⁺ y el NO₃⁻ son espectadores.'],
+ ['HCl(ac) + NaOH(ac) → NaCl(ac) + H₂O(l)', 'Ecuación iónica neta: H⁺(ac) + OH⁻(ac) → H₂O(l). El Na⁺ y el Cl⁻ son espectadores.'],
+ ['2 Mg(s) + O₂(g) → 2 MgO(s)', 'Números de oxidación: Mg 0 → +2; O 0 → −2. El sólido MgO se escribe eléctricamente neutro.'],
+ ['CH₄(g) + 2 O₂(g) → CO₂(g) + 2 H₂O(g)', 'Todas las moléculas son neutras. Se muestra el agua como vapor entre los gases de combustión.'],
+ ['C₂H₄(g) + H₂(g) → C₂H₆(g)', 'Reactivos y producto son moléculas neutras; las condiciones y el catalizador se especifican por separado.'],
+ ['CH₄(g) + Cl₂(g) → CH₃Cl(g) + HCl(g)', 'Las moléculas representadas son neutras. La luz favorece esta reacción radicalaria.'],
+ ['C₂H₅OH(g) → C₂H₄(g) + H₂O(g)', 'Las moléculas son neutras; el etanol puede deshidratarse en fase vapor con catalizador.'],
+ ['N₂(g) + 3 H₂(g) ⇌ 2 NH₃(g)', 'Todas las especies mostradas son moléculas neutras. La doble flecha indica reversibilidad.']
+];
+entries.forEach((entry,index)=>{entry.example=examples[index][0];entry.charge=examples[index][1];});
 const modules = {
   1:{title:'Cómo reconocer el sistema y las etapas', paragraphs:['Una operación unitaria transforma físicamente la materia: mezcla, transporta, calienta o separa. Un proceso unitario incluye una transformación química. En una planta ambos se encadenan: por ejemplo, preparación de reactivos, reacción, enfriamiento y separación.','La frontera del sistema determina qué corrientes entran y salen. En régimen estacionario el inventario dentro de esa frontera no cambia con el tiempo; eso no significa que el equipo esté detenido ni que no exista reacción.']},
   2:{title:'Combustión y balance de materia', paragraphs:['Al quemar un combustible se plantea primero la ecuación balanceada. El oxígeno estequiométrico corresponde a la cantidad teórica para la combustión completa; el aire real puede incluir exceso para favorecer el contacto. El nitrógeno del aire acompaña a los gases y debe considerarse en el balance.','La combustión libera energía; una caldera combina esta reacción con transferencia de calor al agua. El calentamiento y la vaporización son operaciones físicas distintas de la reacción de combustión.']},
@@ -68,7 +83,7 @@ export function renderChemistry(container,week){
   if(week===5){
     container.append(node('h4','Tipos de reacción: explora sus ejemplos'),node('p','Selecciona un tipo para ver su patrón, un ejemplo balanceado y su relación con la industria. Una reacción puede pertenecer a más de una clasificación.'));
     const label=node('label','Tipo de reacción');label.htmlFor='reaction-kind';const select=node('select');select.id='reaction-kind';entries.forEach((e,i)=>{const option=node('option',e.name);option.value=i;select.append(option);});
-    const card=node('div',null,'reaction-card');const update=()=>{const e=entries[Number(select.value)];card.replaceChildren(node('p','PATRÓN GENERAL','eyebrow'),node('div',e.form,'reaction-pattern'),node('p','EJEMPLO BALANCEADO','eyebrow'),node('div',e.example,'reaction-example'),node('p',e.meaning),node('p','Aplicación industrial: '+e.industrial));};select.addEventListener('change',update);update();container.append(label,select,card);
+    const card=node('div',null,'reaction-card');const update=()=>{const e=entries[Number(select.value)];card.replaceChildren(node('p','PATRÓN GENERAL','eyebrow'),node('div',e.form,'reaction-pattern'),node('p','EJEMPLO BALANCEADO','eyebrow'),node('div',e.example,'reaction-example'),node('p','Estados: (s) sólido; (l) líquido; (g) gas; (ac) disuelto en agua. Las cargas se muestran en los iones cuando corresponde.','reaction-states'),node('p',e.charge,'reaction-charge'),node('p',e.meaning),node('p','Aplicación industrial: '+e.industrial));};select.addEventListener('change',update);update();container.append(label,select,card);
   }
   if(week===2||week===5||week===6){container.append(node('h4','Energía de reacción'),energyGraph());}
   if(week===5||week===6){const p=node('p','Lecturas complementarias: ','muted');for(const [label,url] of [['Estequiometría y tipos de reacción','https://openstax.org/books/chemistry-2e/pages/4-introduction'],['Entalpía','https://openstax.org/books/chemistry-2e/pages/5-3-enthalpy']]){const a=node('a',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.append(a,document.createTextNode('  '));}container.append(p);}
