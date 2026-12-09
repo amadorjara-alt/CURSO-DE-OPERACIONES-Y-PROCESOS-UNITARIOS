@@ -44,27 +44,6 @@ Los modelos y simulaciones son **representaciones didácticas**. Sus resultados 
 4. Abre **Práctica y simulación**, modifica los datos y compara los resultados con los supuestos mostrados.
 5. Consulta la bibliografía si necesitas profundizar en los conceptos.
 
-## Ejecutar el proyecto localmente
-
-El sitio es una aplicación estática con HTML, CSS y módulos de JavaScript. No requiere un paso de compilación ni instalación de dependencias para iniciar el servidor local.
-
-1. Clona el repositorio y entra en su carpeta:
-
-   ```bash
-   git clone https://github.com/amadorjara-alt/CURSO-DE-OPERACIONES-Y-PROCESOS-UNITARIOS.git
-   cd CURSO-DE-OPERACIONES-Y-PROCESOS-UNITARIOS
-   ```
-
-2. Inicia un servidor HTTP local, por ejemplo con Python:
-
-   ```bash
-   python -m http.server 8000
-   ```
-
-3. Abre `http://localhost:8000` en el navegador.
-
-Es recomendable usar un servidor HTTP en lugar de abrir directamente `index.html`, ya que la página utiliza módulos de JavaScript. La biblioteca **Three.js** se carga desde una CDN, por lo que se necesita conexión a Internet para los modelos 3D. Para verlos, el navegador debe admitir WebGL.
-
 ## Organización del repositorio
 
 ```text
