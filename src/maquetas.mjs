@@ -174,7 +174,7 @@ function plantContext(kind) {
     box(group,[.32,.06,.32],steel,x,.03,-2.50);
   }
   box(group,[8.2,.12,.16],dark,0,2.87,-2.50);
-  for(const y of [2.45,2.63]) cylinder(group,.04,7.8,y>2.5?metal:0x7d9ca2,[0,y,-2.50],'x');
+  // Estructura de soporte sin tuberías de servicio inconexas.
   for(const x of [-3.5,-1.75,0,1.75,3.5]) box(group,[.05,.28,.34],frameColor,x,2.57,-2.50);
   if(kind==='quinoa'){
     // Silos de contexto; el recorrido calculado sigue siendo el de los cuatro equipos.
@@ -340,7 +340,8 @@ function machineBody(group, kind) {
     case 'heater':
       box(group, [1.12, .24, 1.15], dark, 0, .12, 0);
       coil(group, hot);
-      line(group, [[-.85, .56, 0], [0, .56, 0], [0, 1.83, 0], [.85, 1.83, 0]], metal);
+      line(group, [[-.85, .55, 0], [.45, .55, 0]], metal);
+      line(group, [[.45, 1.83, 0], [.85, 1.83, 0]], metal);
       break;
     case 'evaporator':
       markNewParts(group,0,()=>vessel(group, .61, 1.58, metal));
@@ -488,6 +489,7 @@ function machineBody(group, kind) {
       for (let i = 0; i < 7; i++) markNewParts(group,1,()=>box(group, [.055, .04, .83], metal, -.63 + .21*i, 1.21, 0));
       markNewParts(group,2,()=>box(group, [1.2, .55, .88], 0x9bafb1, 0, .48, 0));
       markNewParts(group,0,()=>{const feedHopper=object(group,new T.CylinderGeometry(.37,.12,.38,4),steel,-.65,1.56,0); feedHopper.rotation.y=Math.PI/4;});
+      box(group,[.19,.18,.19],steel,-.65,1.28,0);
       for(const x of [-.68,.68])for(const z of [-.35,.35])box(group,[.09,.45,.09],dark,x,.25,z);
       box(group,[.25,.20,.27],dark,.75,.75,-.4);
       for(const z of [-.56,.56])box(group,[1.8,.12,.08],steel,0,1.26,z);
@@ -698,7 +700,7 @@ function rebuild(activity) {
     vessel(center, .7, 1.33, accent);
     route = [[-4,.91,0],[-2.55,.91,0],[0,.91,0],[2.55,.91,0],[4,.91,0]];
     line(model,route,cold);
-    const loop = [[-2.55,.91,0],[-2.55,1.55,-1.75],[2.55,1.55,-1.75],[2.55,.91,0]];
+    const loop = [[-2.55,.91,0],[-2.55,.91,-1.75],[-2.55,1.55,-1.75],[2.55,1.55,-1.75],[2.55,.91,-1.75],[2.55,.91,0]];
     auxiliary.push(isBypass ? loop : loop.slice().reverse());
     line(model,loop,accent);
     if (activity.type === 'purge') {
@@ -792,12 +794,15 @@ function rebuild(activity) {
       ['Secado', 'Operación térmica. Retira humedad del producto.', 'dryer'],
       ['Molienda', 'Operación mecánica. Reduce el tamaño del producto.', 'mill']
     ];
-    route = stages.map(([name, detail, kind], i) => {
-      const x = i * 2.4 - 3.6;
-      machine(device(name, detail, x), kind);
-      return [x, .91, 0];
+    stages.forEach(([name, detail, kind], i) => {
+      machine(device(name, detail, i * 2.4 - 3.6), kind);
     });
-    line(model, route, accent);
+    // Enlaces individuales entre las salidas y entradas de cada etapa.
+    const firstLink = [[-2.73,.77,.20],[-2.50,.77,.20],[-2.50,.91,0],[-2.02,.91,0]];
+    const secondLink = [[-.38,.91,0],[-.10,.91,0],[-.10,1.03,0],[.24,1.03,0]];
+    const thirdLink = [[2.16,1.03,0],[2.40,1.03,0],[2.40,2.55,0],[3.60,2.55,0],[3.60,2.46,0]];
+    for (const link of [firstLink, secondLink, thirdLink]) line(model,link,accent,.065);
+    route = [[-3.6,.91,0],...firstLink,[-1.2,.91,0],...secondLink,[1.2,1.03,0],...thirdLink,[3.6,1.65,0]];
   } else {
     const feed = device('Alimentación', 'En las variables del caso puedes modificar las condiciones de entrada.', -3.25);
     const process = device(activity.name, activity.brief);
@@ -811,9 +816,6 @@ function rebuild(activity) {
   }
   directionMarkers(route,cold);
   auxiliary.forEach((track,index)=>directionMarkers(track,index===0?accent:hot));
-  if(!['chiller','quinoa','absorber','crystal-evap','crystal-cool'].includes(activity.type)){
-    for(const x of [-2.05,2.05])flange(model,x,.91,0,.145);
-  }
   if($('flow-legend')){
     const names=parts.map(({name})=>name);
     const specialPaths={
