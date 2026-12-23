@@ -271,3 +271,39 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
   #semanas :is(select,input[type=number]){font-size:16px}
 }
 
+
+/* Guías de lectura de las figuras de teoría */
+.lesson-visual{margin:26px 0 20px;border-block:1px solid #314b60;padding:21px 0 24px}
+#lesson-visual .visual-heading{margin:0 0 17px;font-size:1.15rem;line-height:1.35;color:#f3f9fd}
+.visual-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,2.25vw,34px);align-items:center}
+.visual-body>*,.visual-figure{min-width:0}
+.visual-figure{margin:0;background:#0a1b2a;border:1px solid #304b60;border-radius:13px;overflow:hidden}
+.visual-plot{padding:12px 8px 4px;overflow:auto}
+.visual-plot svg{display:block;width:100%;min-width:355px;max-width:680px;margin-inline:auto;height:auto;aspect-ratio:536/312}
+.visual-figure figcaption{font-size:.84rem;padding:10px 12px;text-align:center;color:#b1cbd9;border-top:1px solid #2a4257}
+#lesson-visual .visual-description p{font-size:.965rem;line-height:1.62;max-width:none;text-align:justify;text-align-last:start;hyphens:auto;overflow-wrap:break-word;margin:0}
+.visual-prompt{display:block;margin:16px 0 8px;color:#dbebf6;font-size:.86rem;font-weight:600}
+.visual-choices{display:flex;flex-wrap:wrap;gap:7px}
+#lesson-visual .visual-choices button{border:1px solid #446079;border-radius:9px;color:#dcebf6;background:#152c40;font-size:.89rem;line-height:1.3;padding:9px 13px;min-height:40px;white-space:normal}
+#lesson-visual .visual-choices button:hover{border-color:#54e6cf}
+#lesson-visual .visual-choices button[aria-pressed=true]{background:#54e6cf;border-color:#54e6cf;color:#06212b}
+#lesson-visual .visual-description p.visual-reading{padding:12px 15px;margin:14px 0;border-left:3px solid #ffc06b;background:#172d3d;border-radius:0 9px 9px 0}
+.visual-reading strong{color:#ffd392}
+.visual-source{display:inline-block;margin-top:11px;font-size:.87rem;color:#84dfd5;text-underline-offset:3px}
+@media(max-width:1000px){
+  .visual-body{grid-template-columns:1fr}
+  .visual-choices button{flex:1 1 auto}
+  #lesson-visual .visual-choices button{min-height:44px}
+}
+@media(max-width:520px){
+  .visual-plot{padding:8px 0 3px}
+  .visual-plot svg{min-width:0}
+  .visual-figure{margin-inline:-5px}
+  #lesson-visual .visual-description p{font-size:.94rem}
+}
+
+.visual-figure figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+.visual-zoom{padding:7px 11px;border:1px solid #40687b;border-radius:8px;color:#90e4d9;font-size:.84rem;background:#132e40}
+.visual-figure.is-large .visual-plot svg{min-width:620px;max-width:none}
+@media(min-width:1001px){.visual-body:has(.is-large){grid-template-columns:1fr}.visual-figure.is-large .visual-plot svg{max-width:880px}}
+@media(min-width:521px) and (max-width:1000px){.visual-figure.is-large .visual-plot svg{min-width:880px}}

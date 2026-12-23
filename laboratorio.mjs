@@ -843,6 +843,7 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('lesson-concept').textContent = concept;
   showEquation($('lesson-equations'),equations);
   renderChemistry($('chemistry-theory'), index + 1);
+  renderVisualLesson(index+1);
   const detail = ampliacion[index + 1];
   $('lesson-key-concepts').replaceChildren(...(detail?.ideas ?? []).map(text => item('li',text)));
   $('lesson-formula-definitions').replaceChildren(...(detail?.formulas ?? []).map(([formula, explanation]) => {
@@ -979,3 +980,320 @@ import('./src/maquetas.mjs?v=taller-4').then(module => {
   $('theory-whole').disabled = true;
   $('theory-model-view').textContent='El visor 3D necesita WebGL y acceso a Three.js.';
 });
+
+// Lecturas guiadas de Teoría. Coordenadas en el plano del dibujo, sin sustituir
+// los cálculos, ejemplos ni las cartas cuantitativas de Práctica.
+function renderVisualLesson(week) {
+  const mount=$('lesson-visual');
+  const aqua='#54e6cf',blue='#89bdff',gold='#ffc06b',pink='#f9a6bd',ink='#e9f4fd',gray='#afc6d9';
+  const path=(d,c=aqua,w=3,dash='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="'+dash+'"/>';
+  const shade=(d,c,alpha=.12)=>'<path d="'+d+'" fill="'+c+'" opacity="'+alpha+'"/>';
+  const label=(x,y,txt,c=ink,anchor='middle',size=16)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="'+c+'" font-size="'+size+'" font-weight="600">'+txt+'</text>';
+  const dot=(x,y,c=aqua,r=4)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="#0a1c2b" stroke-width="1.5"/>';
+  const arrow=(x1,y1,x2,y2,c=aqua,width=3)=>{
+    const a=Math.atan2(y2-y1,x2-x1);
+    return path('M'+x1+' '+y1+' L'+x2+' '+y2,c,width)+
+      '<path d="M-11 -6L1 0L-11 6Z" fill="'+c+'" transform="translate('+x2+' '+y2+') rotate('+a*180/Math.PI+')"/>';
+  };
+  const guide=d=>path(d,'#849fb5',1.5,'5 5');
+  const series=(arr,fn)=>arr.map((point,i)=>(i?'L':'M')+fn(point).join(' ')).join(' ');
+  const axes=(x,y)=>{
+    let grid='';
+    for(let j=1;j<=4;j++)grid+=path('M54 '+(260-j*44)+'H508M'+(54+j*90)+' 40V260','#1f384b',1);
+    return grid+arrow(54,260,514,260,gray,1.6)+arrow(54,260,54,32,gray,1.6)+label(47,21,y,gray,'start',15)+label(505,297,x,gray,'end',15);
+  };
+  // Cada parada contiene el punto de lectura y la interpretación de la zona.
+  let title,intro,art,steps,example,note='Esquema conceptual sin escala',link;
+  switch(week){
+    case 1:
+      title='Del arranque al régimen estacionario';
+      intro='En un tanque con entrada y salida continuas, una sonda registra la temperatura siempre en el mismo punto. La forma de la curva indica si el estado del tanque cambia con el tiempo.';
+      art=axes('Tiempo','Temperatura del tanque')+
+        shade('M54 260V222C125 222 129 94 249 94H340V260Z',aqua)+
+        guide('M249 50V260 M340 50V260')+
+        path('M54 222C125 222 129 94 249 94H340',aqua,4)+path('M340 94C391 94 375 163 457 163H504',gold,4)+
+        label(138,73,'Arranque',aqua)+label(294,75,'Estable')+label(424,207,'Nuevo ajuste',gold)+
+        arrow(340,41,340,81,pink,2)+label(356,50,'Perturbación',pink,'start',15);
+      steps=[
+        ['Arranque',136,158,'Aunque ya circula producto, la temperatura cambia. En esta etapa transitoria, parte de la energía que ingresa se acumula en el sistema.'],
+        ['Régimen estable',294,94,'El tramo horizontal indica temperatura constante en el punto medido. Para clasificar toda la operación como estacionaria, también hay que revisar los caudales, el nivel y la composición.'],
+        ['Perturbación',399,148,'Una alimentación más fría puede alterar la temperatura del tanque. El sistema atraviesa otro transitorio hasta que alcanza un nuevo equilibrio entre entradas y salidas de energía.']
+      ];
+      example='Un proceso continuo puede estar en arranque. La continuidad describe cómo entra y sale la materia, mientras que la estacionariedad describe cómo cambian las variables con el tiempo.';
+      break;
+    case 2:
+      title='¿Adónde va la energía del combustible?';
+      intro='En una caldera en régimen estacionario se puede seguir la energía desde la entrada del combustible hasta sus destinos. Las flechas muestran qué corrientes se incluyen en el balance.';
+      art=arrow(27,151,190,151,gold,8)+label(101,130,'Combustible',gold)+
+        '<rect x="196" y="87" width="144" height="126" rx="24" fill="#17354b" stroke="#7096aa" stroke-width="2"/>'+
+        path('M222 124H290Q313 124 313 142T290 160H246Q222 160 222 177H311',aqua,6)+
+        label(268,199,'Caldera')+arrow(343,135,503,135,aqua,8)+label(425,110,'Calor útil',aqua)+
+        arrow(268,86,268,26,pink,4)+label(292,49,'Gases de salida',pink,'start')+
+        arrow(268,216,268,272,blue,4)+label(290,257,'Al ambiente',blue,'start')+
+        label(113,235,'Agua',blue)+arrow(114,214,193,177,blue,3)+label(424,167,'Agua → vapor',gray,'middle',15);
+      steps=[
+        ['Entrada',103,151,'El poder calorífico indica la energía liberada por unidad de combustible bajo una referencia definida. Elegir el poder superior o inferior cambia cómo se contabiliza el agua de los gases.'],
+        ['Calor útil',421,135,'El agua de alimentación aumenta su entalpía al calentarse y vaporizarse. El caudal y los estados de entrada y salida determinan la energía útil transferida.'],
+        ['Pérdidas',268,60,'Los gases calientes transportan energía hacia la chimenea. La superficie exterior también intercambia calor con el ambiente por convección y radiación.']
+      ];
+      example='El grosor de las flechas distingue las rutas principales. Para cuantificar las pérdidas por chimenea se necesitan, entre otros datos, la temperatura y la composición de los gases.';
+      break;
+    case 3:
+      title='Diagrama de fases del agua pura';
+      intro='La presión y la temperatura determinan qué fase es estable. Cada curva separa dos regiones y representa estados en los que ambas fases pueden coexistir en equilibrio.';
+      art=axes('Temperatura','Presión absoluta')+
+        shade('M54 40H143L181 196Q106 224 54 243Z',blue)+
+        shade('M143 40H432V76Q324 178 181 196Z',aqua)+
+        shade('M54 243Q106 224 181 196Q324 178 432 76V260H54Z',gold,.09)+
+        path('M54 243Q106 224 181 196',blue,3.5)+path('M143 40L181 196',blue,3.5)+path('M181 196Q324 178 432 76',aqua,3.5)+
+        guide('M432 40V260 M54 76H508')+
+        label(100,133,'Hielo',blue)+label(263,111,'Líquido',aqua)+label(373,226,'Vapor',gold)+
+        label(437,54,'Supercrítico',gray,'start',12)+
+        dot(181,196)+dot(432,76)+label(194,223,'Triple',ink,'start',15)+label(411,63,'Crítico',ink,'end',15)+
+        guide('M54 143H499')+label(497,133,'1 atm',gray,'end',14);
+      steps=[
+        ['Punto triple',181,196,'A unos 0,01 °C y 0,612 kPa pueden coexistir hielo, agua líquida y vapor. Por debajo de esa presión, al calentar el hielo se pasa directamente a vapor por sublimación.'],
+        ['Fusión',168,143,'Al calentar a una atmósfera, la primera frontera se cruza cerca de 0 °C. En el agua, la línea de fusión se inclina hacia la izquierda porque el hielo ordinario es menos denso que el líquido.'],
+        ['Ebullición',342,143,'Al llegar a unos 100 °C a una atmósfera, la presión de saturación iguala la presión exterior. Si disminuye la presión, el agua hierve a menor temperatura.'],
+        ['Punto crítico',432,76,'Cerca de 374 °C y 22,06 MPa termina la frontera líquido–vapor. Por encima de la temperatura y la presión críticas el agua se encuentra como fluido supercrítico.']
+      ];
+      example='Para hallar el rocío en aire húmedo interesa la presión parcial del vapor de agua. Usar la presión total del aire como si todo fuese vapor llevaría a una lectura equivocada.';
+      link=['Datos de cambio de fase del agua · NIST','https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4'];
+      break;
+    case 4:
+      title='Una frontera para cada balance';
+      intro='La frontera delimita el sistema que vas a estudiar. Una corriente cuenta como entrada o salida solo cuando cruza esa frontera. Esto resulta especialmente útil en una línea con derivación.';
+      art='<rect x="85" y="43" width="359" height="221" rx="15" fill="#123342" stroke="#76a6bf" stroke-width="2" stroke-dasharray="7 6"/>'+
+        label(264,27,'Frontera global',gray)+arrow(17,156,120,156,blue,4)+label(44,137,'Entrada',blue)+
+        path('M128 156V84H403V156',gold,4)+arrow(223,84,294,84,gold,4)+label(265,69,'Derivación',gold)+
+        arrow(128,156,195,156,aqua,4)+'<rect x="198" y="128" width="135" height="57" rx="8" fill="#1a4a53" stroke="#54e6cf"/>'+
+        label(266,162,'Tratamiento')+arrow(335,156,399,156,aqua,4)+arrow(407,156,514,156,blue,4)+
+        dot(128,156,aqua,8)+dot(403,156,aqua,8)+label(139,194,'Divisor',gray)+label(398,194,'Mezcla',gray)+
+        label(476,137,'Salida',blue)+arrow(266,186,266,289,pink,3)+label(281,236,'Retirado',pink,'start');
+      steps=[
+        ['División',128,156,'En un divisor ideal las dos ramas conservan la composición de la alimentación bien mezclada. Cambia cuánto material circula por cada rama.'],
+        ['Tratamiento',266,183,'Una separación selectiva sí modifica la composición. El balance de componente permite seguir el soluto en la corriente tratada y en el material retirado.'],
+        ['Reunión',403,156,'El producto reúne la derivación y la corriente tratada. La concentración final depende de la masa que aporta cada rama, de modo que un promedio simple puede ser incorrecto.']
+      ];
+      example='Al rodear toda la línea, las ramas internas desaparecen del balance global. Si el inventario permanece constante, la alimentación debe coincidir con la suma del producto y la corriente retirada.';
+      break;
+    case 5:
+      title='Cómo reconocer el reactivo limitante';
+      intro='El gráfico sigue una reacción en la que se consume un mol de A por cada mol de B y se forma un mol de C. En este lote se parte de más B que A y no hay producto al inicio.';
+      art=axes('Avance de reacción','Cantidad de sustancia')+
+        path('M54 124L413 260',pink,4)+path('M54 52L413 188',blue,4)+path('M54 260L413 124',aqua,4)+
+        guide('M413 43V259')+label(68,112,'A',pink)+label(68,46,'B',blue)+label(71,238,'C',aqua)+
+        label(426,126,'C',aqua,'start')+label(426,193,'B',blue,'start')+label(427,251,'A = 0',pink,'start')+
+        label(402,59,'Límite',gray,'end')+dot(413,188,blue)+dot(413,124,aqua)+dot(413,260,pink);
+      steps=[
+        ['Consumo',167,167,'A y B disminuyen en la misma cantidad molar por unidad de avance. Con otra estequiometría, las pendientes serían proporcionales a los coeficientes de cada especie.'],
+        ['Formación',268,179,'C aumenta conforme se consumen los reactivos. En este caso dos moles de reactivos originan uno de producto. Se conserva la masa total, aunque cambie el total de moles.'],
+        ['Límite',413,260,'A se agotaría primero y aún quedaría B. Ese extremo indica la conversión máxima por estequiometría. El equilibrio o un tiempo de reacción corto pueden limitar la conversión real.']
+      ];
+      example='En una alimentación industrial compara los moles disponibles de cada reactivo con su coeficiente estequiométrico. La corriente de menor masa no siempre contiene el reactivo limitante.';
+      break;
+    case 6:
+      title='Calentamiento y cambio de fase';
+      intro='Imagina agua pura en un recipiente con pistón a presión constante. Sigue el calentamiento desde el líquido frío hasta el vapor sobrecalentado, sin pérdidas de masa ni trabajo distinto al de expansión.';
+      art=axes('Calor aportado','Temperatura')+
+        shade('M183 40H395V259H183Z',aqua,.08)+guide('M54 141H184 M183 141V260 M395 141V260')+
+        path('M54 238L183 141',blue,4)+path('M183 141H395',aqua,5)+path('M395 141L502 52',gold,4)+
+        label(109,115,'Líquido',blue)+label(289,115,'Líquido + vapor',aqua)+label(424,47,'Vapor',gold)+
+        label(290,177,'Ebullición',gray)+label(183,279,'A')+label(395,279,'B')+
+        dot(183,141)+dot(395,141);
+      steps=[
+        ['Calor sensible',117,191,'Antes de A aumenta la temperatura del agua líquida. La pendiente depende de la masa calentada y de su capacidad calorífica.'],
+        ['Calor latente',288,141,'Entre A y B aumenta la proporción de vapor. La entalpía sigue aumentando aunque la temperatura permanezca constante a la presión de saturación.'],
+        ['Sobrecalentamiento',451,94,'Después de B ya se evaporó el último líquido. El calentamiento adicional aumenta la temperatura del vapor por encima de la de saturación.']
+      ];
+      example='En un intercambiador calentado por vapor se recorre la meseta en sentido inverso. El vapor condensa y entrega calor al producto mientras se mantiene aproximadamente a la misma temperatura.';
+      break;
+    case 7:
+      title='Las dos corrientes de vapor de un evaporador';
+      intro='El vapor de servicio aporta calor por un lado de una superficie metálica. Al otro lado, el solvente de la alimentación se evapora y el líquido que queda se concentra.';
+      art='<rect x="182" y="55" width="166" height="204" rx="41" fill="#143143" stroke="#9fbfd1" stroke-width="3"/>'+
+        shade('M186 128Q226 121 265 128T344 128V219Q344 255 306 255H226Q186 255 186 219Z',aqua,.26)+
+        path('M186 128Q226 121 265 128T344 128',aqua,2)+
+        arrow(18,142,180,142,blue,4)+label(96,126,'Alimentación',blue)+
+        path('M32 198H296Q318 198 318 215T296 232H32',gold,6)+arrow(93,198,161,198,gold,4)+
+        arrow(129,232,32,232,gold,4)+label(92,183,'Vapor de servicio',gold,'middle',14)+label(95,254,'Condensado',gold,'middle',14)+
+        path('M265 55V28H362',aqua,4)+arrow(361,28,494,28,aqua,4)+label(421,53,'Solvente',aqua)+
+        arrow(349,218,503,218,aqua,4)+label(433,200,'Concentrado',aqua)+
+        [228,267,306].map(x=>arrow(x,178,x,148,gold,2.4)).join('')+label(266,97,'Vapor generado')+label(262,289,'Transferencia indirecta',gray);
+      steps=[
+        ['Servicio',144,198,'El vapor de calefacción cede energía al condensar dentro del serpentín. El condensado puede retornar al sistema de servicios si se mantiene separado del producto.'],
+        ['Evaporación',265,60,'El vapor superior procede del solvente de la alimentación. Si el soluto es no volátil y no hay arrastre, queda en la fase líquida.'],
+        ['Concentrado',409,218,'Al disminuir la cantidad de solvente, aumenta la fracción de soluto. El aumento de viscosidad puede dificultar la circulación y reducir la transferencia de calor.']
+      ];
+      example='Al cerrar el balance del producto, incluye la alimentación, el concentrado y el vapor generado. El vapor de servicio se contabiliza en el circuito térmico, pues no se mezcla con la solución.';
+      break;
+    case 9:
+      title='Línea de energía en una tubería';
+      intro='Sigue un líquido que circula de izquierda a derecha por una tubería horizontal de diámetro constante. La altura de la curva representa energía mecánica por unidad de peso.';
+      art=axes('Distancia recorrida','Carga total')+
+        path('M54 85L165 114',aqua,4)+path('M165 114V54',gold,4)+path('M165 54L341 100',aqua,4)+
+        path('M341 100V136',pink,4)+path('M341 136L502 178',aqua,4)+guide('M165 118V207 M341 140V206')+
+        path('M63 219H501',gray,8)+dot(165,219,gold,14)+arrow(157,219,174,219,'#081420',2)+
+        shade('M324 206L358 232V206L324 232Z',pink,1)+arrow(433,219,482,219,'#0e2131',2.5)+
+        label(146,49,'Bomba',gold,'end')+label(389,93,'Válvula',pink)+label(273,57,'Fricción',aqua)+
+        label(165,248,'Impulsión',gray,'middle',14)+label(341,248,'Restricción',gray,'middle',14);
+      steps=[
+        ['Fricción',249,76,'En cada tramo recto la fricción disipa energía mecánica. La pérdida distribuida depende de la longitud, el diámetro, la velocidad y el factor de fricción.'],
+        ['Bomba',165,84,'La bomba añade energía al líquido. El salto vertical representa la carga entregada al fluido entre las secciones de aspiración y descarga.'],
+        ['Válvula',341,119,'El paso por la restricción genera una pérdida localizada. La presión puede recuperarse parcialmente después de la válvula, pero la carga total perdida no se recupera.']
+      ];
+      example='Si no cambian el diámetro ni la elevación y el flujo es estacionario, la velocidad media se mantiene. Una caída de presión entre tomas refleja entonces la pérdida de carga en el tramo sin bomba.';
+      break;
+    case 10:
+      title='Punto de operación de una bomba centrífuga';
+      intro='La bomba ofrece una carga que varía con el caudal. La instalación exige una carga para superar el desnivel, la diferencia de presiones y las pérdidas. Ambas curvas se cruzan en el punto de operación.';
+      art=axes('Caudal','Carga')+path('M54 55Q278 55 502 222',aqua,4)+
+        path('M54 229Q278 229 502 42',gold,4)+guide('M54 137H369V260')+
+        label(157,45,'Bomba',aqua)+label(479,32,'Sistema',gold,'end')+label(125,211,'Carga estática',gold,'middle',14)+
+        label(371,91,'Operación',ink,'middle')+dot(368,137)+label(370,280,'Caudal de trabajo',gray,'middle',14);
+      steps=[
+        ['Bomba',188,70,'A velocidad de giro fija, la curva representada entrega menos carga conforme aumenta el caudal. Su forma depende del rodete y del diseño hidráulico.'],
+        ['Instalación',241,196,'La curva parte de la carga estática. Al aumentar el caudal se elevan las pérdidas en las tuberías y los accesorios. Cerrar parcialmente una válvula eleva la resistencia del circuito.'],
+        ['Intersección',368,137,'Aquí la carga que entrega la bomba coincide con la exigida por el sistema. Un cambio de resistencia desplaza el punto incluso si el motor sigue girando a la misma velocidad.']
+      ];
+      example='El cruce de las curvas indica dónde opera la bomba. Para saber si trabaja cerca de su mejor rendimiento también hay que consultar la curva de eficiencia del fabricante.';
+      break;
+    case 11:
+      title='Perfil térmico en contracorriente';
+      intro='Recorre el intercambiador desde la entrada del fluido caliente. El fluido frío entra por el extremo opuesto. Las temperaturas situadas en una misma vertical corresponden a la misma posición física.';
+      art=axes('Posición en el equipo','Temperatura')+
+        shade('M73 58L490 147V239L73 166Z',aqua,.08)+
+        path('M73 58L490 147',gold,4)+path('M73 166L490 239',blue,4)+
+        arrow(202,85.5,305,107.5,gold,3)+arrow(357,216,254,198,blue,3)+
+        guide('M73 58V166 M490 147V239')+arrow(274,113,274,192,aqua,3)+
+        label(98,47,'Entra caliente',gold,'start')+label(491,125,'Sale caliente',gold,'end')+
+        label(83,201,'Sale frío',blue,'start')+label(472,211,'Entra frío',blue,'end')+
+        label(297,154,'Calor',aqua,'start');
+      steps=[
+        ['Extremo izquierdo',73,111,'Aquí se comparan la entrada caliente y la salida fría. Son corrientes distintas en el mismo extremo, aunque el fluido frío haya recorrido el equipo en sentido inverso.'],
+        ['Pared',274,151,'La diferencia local de temperatura impulsa el calor. El fluido caliente lo cede por convección, la pared lo transmite por conducción y el fluido frío lo recibe por convección.'],
+        ['Extremo derecho',490,192,'En este extremo se comparan la salida caliente y la entrada fría. Las dos diferencias terminales intervienen en la diferencia media logarítmica de temperatura.']
+      ];
+      example='Al interpretar las flechas, sigue cada fluido en su propio sentido. El frío se calienta al ir hacia la izquierda, aunque su línea se vea descendente al leerla de izquierda a derecha.';
+      break;
+    case 12:
+      title='Cómo cambia la humedad de un sólido';
+      intro='La curva representa la humedad en base seca de un material expuesto a aire de condiciones constantes. Cuanto más pronunciada sea la bajada, más rápidamente pierde agua el sólido.';
+      art=axes('Tiempo de secado','Agua por masa de sólido seco')+
+        shade('M54 260V50L229 174C309 230 378 231 502 234V260Z',aqua,.08)+
+        path('M54 50L229 174',blue,4)+path('M229 174C309 230 378 231 502 234',aqua,4)+
+        guide('M229 174V260 M54 238H502')+dot(229,174,gold)+label(160,62,'Velocidad',blue)+label(160,82,'constante',blue)+
+        label(366,119,'Velocidad decreciente',aqua)+label(241,160,'Humedad crítica',gold,'start',15)+
+        label(492,254,'Equilibrio',gray,'end',14);
+      steps=[
+        ['Superficie húmeda',129,103,'Si hay suficiente agua disponible en la superficie, la velocidad puede permanecer casi constante. En este periodo tienen especial peso la temperatura, la humedad y la velocidad del aire.'],
+        ['Punto crítico',229,174,'La reposición de agua desde el interior ya no alcanza para mantener mojada toda la superficie. Algunos materiales pasan directamente a velocidad decreciente.'],
+        ['Secado final',374,227,'El transporte interno de humedad limita cada vez más la salida de agua. Cerca del equilibrio, prolongar el tiempo de secado retira poca agua adicional.']
+      ];
+      example='La base seca mantiene fijo el denominador mientras el producto pierde agua. Para interpretar la humedad final comprueba si la especificación del producto emplea base seca o húmeda.';
+      break;
+    case 13:{
+      title='Equilibrio líquido–vapor en una mezcla binaria';
+      intro='Este diagrama presión–composición corresponde a una mezcla ideal a temperatura fija. Hacia la derecha aumenta la fracción molar del componente más volátil. La banda entre las dos curvas contiene líquido y vapor en equilibrio.';
+      const dew=Array.from({length:61},(_,i)=>i/60);
+      const curve=series(dew,u=>[65+432*u,222-164*u/(3-2*u)]);
+      art=axes('Fracción molar del más volátil','Presión a temperatura fija')+
+        shade(curve+'L65 222Z',aqua,.13)+path('M65 222L497 58',blue,3.5)+path(curve,gold,3.5)+
+        label(186,82,'Líquido',blue)+label(425,218,'Vapor',gold)+label(330,145,'L + V',aqua)+
+        path('M173 181H281',ink,2.5)+guide('M173 181V260 M227 181V260 M281 181V260')+
+        dot(173,181,blue)+dot(227,181)+dot(281,181,gold)+
+        label(173,280,'x',blue)+label(227,280,'z',aqua)+label(281,280,'y',gold)+
+        label(65,280,'0',gray)+label(497,280,'1',gray)+
+        label(310,95,'Burbuja',blue)+label(463,171,'Rocío',gold);
+      steps=[
+        ['Líquido · x',173,181,'La curva superior marca el inicio de la vaporización al reducir la presión de un líquido. El extremo izquierdo de la línea horizontal da la composición del líquido en equilibrio.'],
+        ['Mezcla · z',227,181,'El punto central indica la composición global elegida. Dentro de la banda, traza una horizontal hasta ambas curvas para obtener las composiciones de cada fase a esa presión.'],
+        ['Vapor · y',281,181,'La curva inferior marca la aparición de la primera gota al comprimir un vapor. A la presión señalada, la fracción del componente más volátil es mayor en el vapor que en el líquido.']
+      ];
+      example='En destilación se aprovecha esta diferencia de composiciones. Condensar el vapor separado permite recuperar un líquido enriquecido en el componente más volátil.';
+      link=['Equilibrio de fases · LearnChemE','https://learncheme.com/quiz-yourself/interactive-self-study-modules/raoults-law-and-vle/raoults-law-and-vle-screencast/'];
+      break;
+    }
+    case 14:{
+      title='El ciclo frigorífico en la carta presión–entalpía';
+      intro='La envolvente de saturación del R134a delimita la región donde coexisten líquido y vapor. El recorrido une los cuatro estados iniciales de la práctica. Hacia la derecha aumenta la entalpía y hacia arriba aumenta la presión.';
+      const x=h=>55+(h-120)*.99,y=p=>259-216*Math.log(p/.5)/Math.log(100);
+      const liquid=series(r134aSaturation,([p,,hf])=>[x(hf),y(p)]);
+      const vapor=series(r134aSaturation,([p,,,hg])=>[x(hg),y(p)]);
+      const loop=lessons[13], values=loop.inputs.map(v=>v.value);
+      const pts=loop.solve(values).cycle.map(([h,p])=>[x(h),y(p)]);
+      art=axes('Entalpía específica (kJ/kg)','Presión absoluta (bar, escala logarítmica)')+
+        shade(liquid+' '+series([...r134aSaturation].reverse(),([p,,,hg])=>[x(hg),y(p)]).replace('M','L')+'Z',aqua,.09)+
+        path(liquid,blue,2.6)+path(vapor,aqua,2.6)+
+        [1,2,10,30].map(p=>label(43,y(p)+5,p,gray,'end',14)).join('')+
+        [200,300,400,500].map(h=>label(x(h),278,h,gray,'middle',14)).join('')+
+        label(124,85,'Líquido',blue)+label(284,158,'L + V',ink)+label(443,160,'Vapor',aqua)+
+        pts.map(([a,b],i)=>{
+          const [c,d]=pts[(i+1)%4],color=[gold,pink,blue,aqua][i];
+          return path('M'+a+' '+b+'L'+c+' '+d,color,3.6)+arrow(a+(c-a)*.41,b+(d-b)*.41,a+(c-a)*.63,b+(d-b)*.63,color);
+        }).join('')+pts.map(([a,b],i)=>dot(a,b,ink,5)+label(a+[19,17,-14,-15][i],b+[17,-10,-9,18][i],i+1)).join('');
+      steps=[
+        ['1 → 2',...pts[0],'En la aspiración del compresor el refrigerante está en fase vapor. El trabajo de compresión aumenta la presión y la entalpía hasta el estado 2.'],
+        ['2 → 3',...pts[1],'En el condensador se retira calor a presión aproximadamente constante. Al recorrer el trazo hacia la izquierda, el refrigerante pasa de vapor a líquido.'],
+        ['3 → 4',...pts[2],'En la válvula de expansión la presión baja con entalpía casi constante. Se vaporiza una parte del líquido y aparece una mezcla fría en el estado 4.'],
+        ['4 → 1',...pts[3],'El evaporador recibe calor del espacio refrigerado. La mezcla avanza hacia la derecha, se evapora el líquido y el vapor vuelve al compresor.']
+      ];
+      note='R134a · saturación tabulada hasta 100 °C';
+      example='La longitud horizontal de cada tramo a presión constante permite comparar el calor por kilogramo. El condensador debe evacuar tanto el calor extraído como la energía que aportó el compresor.';
+      break;
+    }
+    default: mount.hidden=true;mount.replaceChildren();return;
+  }
+  const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
+  const heading=make('h4','visual-heading',title);
+  heading.id='visual-heading';
+  const chart=make('div','visual-plot');
+  chart.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 536 312" role="img" aria-labelledby="visual-heading" aria-describedby="visual-explanation" font-family="Segoe UI,Arial,sans-serif">'+art+
+    '<g class="visual-pin" pointer-events="none"><circle r="13" fill="#ffca7a" fill-opacity=".2" stroke="#ffca7a" stroke-width="1.6"/><circle r="5.5" fill="#ffca7a" stroke="#122031" stroke-width="2"/></g></svg>';
+  const pin=chart.querySelector('.visual-pin');
+  const graphic=make('figure','visual-figure');
+  const caption=make('figcaption',null,note);
+  const zoom=make('button','visual-zoom','Ampliar');
+  zoom.type='button';
+  zoom.setAttribute('aria-expanded','false');
+  zoom.addEventListener('click',()=>{
+    const large=graphic.classList.toggle('is-large');
+    zoom.textContent=large?'Ajustar':'Ampliar';
+    zoom.setAttribute('aria-expanded',String(large));
+    if(!large)chart.scrollLeft=0;
+  });
+  caption.append(zoom);
+  graphic.append(chart,caption);
+  const controls=make('div','visual-choices');
+  controls.setAttribute('role','group');
+  controls.setAttribute('aria-label','Puntos de lectura');
+  const reading=make('p','visual-reading');
+  reading.id='visual-explanation';
+  reading.setAttribute('aria-live','polite');
+  reading.setAttribute('aria-atomic','true');
+  const choose=i=>{
+    const [name,x,y,reason]=steps[i];
+    pin.setAttribute('transform','translate('+x+' '+y+')');
+    if(graphic.classList.contains('is-large'))chart.scrollLeft=x/536*chart.scrollWidth-chart.clientWidth/2;
+    reading.replaceChildren(make('strong',null,name+'. '),reason);
+    Array.from(controls.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+  };
+  steps.forEach(([name],i)=>{
+    const b=make('button',null,name);
+    b.type='button';
+    b.setAttribute('aria-controls',reading.id);
+    b.addEventListener('click',()=>choose(i));
+    controls.append(b);
+  });
+  const description=make('div','visual-description');
+  description.append(make('p','visual-intro',intro),make('span','visual-prompt','Selecciona un punto de lectura'),controls,reading,make('p','visual-example',example));
+  if(link){
+    const page=make('a','visual-source',link[0]+' ↗');
+    page.href=link[1];page.target='_blank';page.rel='noopener noreferrer';
+    description.append(page);
+  }
+  const body=make('div','visual-body');
+  body.append(graphic,description);
+  mount.replaceChildren(heading,body);mount.hidden=false;
+  choose(0);
+}
