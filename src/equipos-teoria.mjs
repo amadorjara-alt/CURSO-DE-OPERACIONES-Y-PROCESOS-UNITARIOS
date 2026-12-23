@@ -29,6 +29,12 @@ traydryer:['Secador de bandejas','Cámara en la que el producto se distribuye so
 wall:['Pared aislada','Conjunto de capas que ofrece resistencia al paso del calor.','Reducir pérdidas térmicas en equipos o edificios.',['Superficie caliente','Pared','Aislante','Superficie fría','Capas de convección'],'intercambiador'],
 };
 Object.assign(equipos,{
+'fan-axial':['Ventilador axial','El rodete impulsa el aire en la dirección del eje a través de una envolvente cilíndrica.','Ventilar naves y mover grandes caudales de aire.',['Admisión y rejilla','Rodete axial','Carcasa y soporte','Motor y eje','Brida de salida'],'bomba'],
+'fan-mixed':['Ventilador helicocentrífugo','Las palas y el cubo cónico desvían el aire en dirección axial y radial.','Impulsar aire en conductos de ventilación.',['Entrada','Rodete de flujo mixto','Carcasa','Motor','Salida'],'bomba'],
+'compressor-piston':['Compresor alternativo de pistón','El pistón reduce el volumen del gas dentro del cilindro. Las válvulas separan la admisión de la descarga.','Suministrar aire comprimido a herramientas y servicios auxiliares.',['Admisión','Pistón y vástago','Cilindro y culata','Motor','Descarga y manómetro'],'bomba'],
+'compressor-centrifugal':['Compresor centrífugo','El rodete acelera el gas y una parte de su energía cinética se transforma en presión en el difusor.','Comprimir gases de proceso de forma continua.',['Entrada axial','Rodete','Carcasa y difusor','Motor','Descarga tangencial'],'bomba'],
+'compressor-axial':['Compresor axial','Las etapas sucesivas de álabes móviles y fijos elevan la presión del gas que circula a lo largo del eje.','Alimentar turbinas de gas y sistemas de gran caudal.',['Admisión','Álabes del rotor y estator','Carcasa','Eje de accionamiento','Salida'],'bomba'],
+
 grader:['Equipo de limpieza y selección','Máquina que separa impurezas o clasifica granos por tamaño mediante una superficie de separación.','Acondicionar materias primas alimentarias antes de su transformación.',['Tolva','Superficie de clasificación','Bastidor','Salida de producto','Salida de impurezas'],'linea'],
 mill:['Molino','Equipo que reduce el tamaño de materiales mediante esfuerzos mecánicos.','Moler granos y preparar materias primas para operaciones posteriores.',['Tolva de alimentación','Cámara de molienda','Rotor o mecanismo de trituración','Motor','Descarga de producto'],'bomba'],
 crusher:['Triturador de mandíbulas','Equipo que reduce sólidos mediante compresión entre una mandíbula fija y otra móvil.','Trituración primaria de minerales, piedra y otros materiales frágiles; es un equipo referencial distinto del molino de granos.',['Tolva de alimentación','Mandíbula fija','Mandíbula móvil','Motor y transmisión','Salida de material'],'bomba'],
@@ -40,10 +46,36 @@ splitter:['Divisor de corrientes','Dispositivo que reparte una alimentación en 
 distillation:['Columna de destilación','Columna que separa componentes aprovechando diferencias de volatilidad.','Obtener corrientes con distintas composiciones.',['Alimentación','Platos o relleno','Condensador','Rehervidor','Salidas de destilado y fondos'],'columna'],
 'compressor-multi':['Compresión multietapa','Sistema que eleva la presión del gas en varias etapas, con enfriamiento intermedio en el caso mostrado.','Producir aire o gas comprimido a mayor presión.',['Primera etapa','Interenfriador','Segunda etapa','Admisión','Descarga'],'linea']
 });
-const aliases={bypass:'pipe',recycle:'pipe',purge:'pipe',splitter:'column',distillation:'column','compressor-multi':'screw','fan-axial':'fan','fan-mixed':'fan','compressor-piston':'screw','compressor-centrifugal':'screw','compressor-axial':'screw'};
-export function descripcionEquipo(type){return equipos[type] || equipos[aliases[type]] || equipos.column;}
+export function descripcionEquipo(type){return equipos[type];}
 export function descripcionParte(nombre){
   const reglas=[
+    [/pistón y vástago/i,'El vástago transmite el movimiento alternativo al pistón. La compresión ocurre cuando disminuye el volumen de la cámara.'],
+    [/álabes del rotor/i,'Los álabes móviles transfieren energía al gas. Los fijos lo desaceleran y lo orientan hacia la etapa siguiente.'],
+    [/brida de salida/i,'Une la descarga al conducto y proporciona una superficie de apoyo para la junta de sellado.'],
+    [/manómetro/i,'Indica la presión de descarga del gas mediante la aguja de la esfera.'],
+    [/superficie de clasificación/i,'La malla vibrante retiene las partículas mayores que sus aberturas y deja pasar las más pequeñas al nivel inferior.'],
+    [/ca(lentador|lentamiento)|fuente de calor/i,'Aporta energía térmica a la corriente de proceso a través de una superficie de intercambio.'],
+    [/humidificación/i,'La tubería reparte agua entre las boquillas. Las gotas amplían el área de contacto con el aire y favorecen su evaporación.'],
+    [/zona de sedimentación/i,'La gravedad separa las partículas más densas del líquido. Las rastras llevan el lodo hacia el fondo.'],
+    [/internos de contacto|platos o relleno|zona de contacto/i,'Aumentan el contacto entre las fases y favorecen la transferencia de materia entre el gas y el líquido.'],
+    [/rehervidor/i,'Aporta calor al líquido de fondo y devuelve parte de esa corriente como vapor a la columna.'],
+    [/rama de derivación/i,'Conduce una parte de la alimentación al punto de mezcla sin pasar por el tratamiento.'],
+    [/rama de tratamiento/i,'Conduce la fracción de alimentación que atraviesa el equipo de proceso.'],
+    [/punto de división|divisor/i,'Reparte el caudal de entrada entre las dos ramas.'],
+    [/mezclador/i,'Recibe dos corrientes y reúne sus caudales en una salida común.'],
+    [/retorno/i,'Lleva una fracción de una corriente posterior hacia una etapa anterior del proceso.'],
+    [/purga/i,'Retira una fracción del retorno para limitar la acumulación de componentes indeseados.'],
+    [/superficie caliente|superficie fría/i,'Delimita la cara de la pared en contacto con el medio y recibe o cede calor según la diferencia de temperaturas.'],
+    [/aislante/i,'Su baja conductividad térmica aumenta la resistencia de la pared al paso del calor.'],
+    [/convección/i,'Representan las regiones de fluido cercanas a la pared en las que cambia la temperatura.'],
+    [/pared/i,'Transmite energía por conducción a través de su espesor y sirve de soporte a las capas de aislamiento.'],
+    [/interenfriador/i,'Retira calor del gas entre las etapas de compresión para reducir la temperatura de entrada a la siguiente.'],
+    [/etapa/i,'Comprime el gas hasta una presión intermedia o final como parte de una secuencia de compresión.'],
+    [/evaporador/i,'Recibe calor del medio que se quiere enfriar y permite que se vaporice el refrigerante.'],
+    [/ventilador/i,'Impulsa aire a través de la cámara para renovar el contacto con las superficies húmedas.'],
+    [/separador/i,'Separa la alimentación en corrientes con composiciones diferentes según el mecanismo empleado.'],
+    [/equipo de proceso|^proceso$/i,'Transforma la corriente combinada antes de enviar el producto al separador.'],
+
     [/mandíbula fija/i,'Superficie fija contra la que se comprime el material durante la trituración.'],
     [/mandíbula móvil/i,'Superficie que se mueve respecto de la mandíbula fija y comprime el material.'],
     [/tela|medio filtrante/i,'Forma la barrera porosa que retiene partículas mientras permite el paso del filtrado.'],

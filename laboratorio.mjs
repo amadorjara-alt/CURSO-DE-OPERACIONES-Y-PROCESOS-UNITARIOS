@@ -4,7 +4,7 @@ import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simula
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
 import { setChartCase } from './src/cartas.mjs?v=20261206-5';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
-import { descripcionEquipo, descripcionParte } from './src/equipos-teoria.mjs?v=20261208-4';
+import { descripcionEquipo, descripcionParte } from './src/equipos-teoria.mjs?v=estudio-2';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
@@ -28,6 +28,7 @@ function selectPage(page) {
 }
 contentTabs.forEach(button => button.addEventListener('click', () => selectLessonView(button.id.endsWith('theory') ? 'theory' : 'practice')));
 $('theory-camera').addEventListener('click', () => plant?.resetTheoryCamera());
+$('theory-whole').addEventListener('click', () => selectPart(-1));
 document.querySelector('.lesson-nav').addEventListener('keydown', event => {
   if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   event.preventDefault();
@@ -52,13 +53,13 @@ const caseChoices = new Map();
 const saved = new Map();
 let current = 9, mode = 0, activity, inputs = [], plant;
 const theoryEquipmentByWeek = {
-  1:['grader','mixer','dryer','mill','crusher'], 2:['boiler'], 3:['humidifier','heater','mixer'],
+  1:['grader','mixer','dryer','mill','crusher','exchanger'], 2:['boiler'], 3:['humidifier','heater','mixer','water-boiler'],
   4:['mixer','splitter','bypass'], 5:['reactor','reactor-combustion'],
-  6:['heater','exchanger'], 7:['evaporator','pump','exchanger'],
-  9:['pipe','pump','valve'], 10:['pump','pump-pd','fan','screw'],
+  6:['heater','exchanger'], 7:['evaporator','pump','exchanger','recycle','purge'],
+  9:['pipe','pump','valve'], 10:['pump','pump-pd','fan','fan-axial','fan-mixed','screw','compressor-piston','compressor-centrifugal','compressor-axial','compressor-multi'],
   11:['exchanger','heater','wall'], 12:['dryer','traydryer','fan'],
-  13:['column','absorber','crystal-evap','filterpress','rotary-filter','settler','centrifuge'],
-  14:['evaporator','screw','exchanger','valve']
+  13:['column','distillation','absorber','crystal-cool','crystal-evap','filterpress','rotary-filter','settler','centrifuge'],
+  14:['chiller','evaporator','screw','exchanger','valve']
 };
 function updateTheoryEquipment(kind) {
   const [name, definition, use, parts] = descripcionEquipo(kind);
@@ -71,13 +72,20 @@ function updateTheoryEquipment(kind) {
     button.addEventListener('click',()=>selectPart(index)); li.append(button); return li;
   }));
   $('equipment-part-detail').textContent='Elige una parte para conocer su función.';
+  $('theory-whole').setAttribute('aria-pressed','true');
   plant?.updateTheoryEquipment(kind);
 }
 function selectPart(index){
   const parts=descripcionEquipo($('theory-equipment-select').value)[3];
-  if(!parts[index])return;
+  if(index!==-1 && !parts[index])return;
+  if($('equipment-parts').querySelector('[data-part-index="'+index+'"][aria-pressed="true"]'))index=-1;
   $('equipment-parts').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.partIndex)===index)));
+  $('theory-whole').setAttribute('aria-pressed',String(index===-1));
   const visible=plant?.selectTheoryPart(index);
+  if(index===-1){
+    $('equipment-part-detail').textContent='Elige una parte para conocer su función.';
+    return;
+  }
   $('equipment-part-detail').textContent=parts[index]+': '+descripcionParte(parts[index])+(visible===false?' Esta pieza aún no está representada por separado en el modelo.':'');
 }
 $('theory-model-view').addEventListener('theory-part-click',event=>selectPart(event.detail));
@@ -100,19 +108,38 @@ function mathNode(tag,text,...children){
   return node;
 }
 const subs=new Map(Object.entries({'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','ₑ':'e','ⱼ':'j','ₐ':'a','ₕ':'h','ᵢ':'i','ₛ':'s'}));
+function variableLabel(label){
+  const name=item('strong');
+  for(const term of label.split(/( y |, )/)){
+    const symbol=term.match(/^(Σ?ṁ|ṅ|ν|ΔT|Δp|ΔḢ|Q̇|Ẇ|[PTFXVxhmcpρω])([A-Za-záéíóú0-9,]+)$/u);
+    if(symbol && term!=='PCI')name.append(symbol[1],item('sub',symbol[2]));
+    else name.append(term);
+  }
+  name.append(':');
+  return name;
+}
+function theoryMath(text){
+  return text.replace(/ṁ(entrada|producto|mermas|comb|aire|gases|e|s)\b/gu,'ṁ_$1')
+    .replace(/θ([es])\b/gu,'θ_$1').replace(/_(i|A),([es])\b/g,'_{$1,$2}');
+}
 function mathTokens(body){
-  const tokens=body.match(/\d+(?:[.,]\d+)?|[A-Za-zα-ωΑ-ΩÀ-ɏ\u0300-\u036fḀ-ỿ]+|[₀₁₂₃₄ₑⱼₐₕᵢₛ]+|[^\s]/gu)??[];
+  const tokens=body.match(/\{[^{}]+\}|\d+(?:[.,]\d+)?|[A-Za-zα-ωΑ-ΩÀ-ɏ\u0300-\u036fḀ-ỿ]+|[₀₁₂₃₄ₑⱼₐₕᵢₛ]+|[^\s]/gu)??[];
   const nodes=[];
   for(let i=0;i<tokens.length;i++){
     const token=tokens[i];
-    if(token==='_'&&nodes.length&&tokens[i+1])nodes.push(mathNode('msub',null,nodes.pop(),mathNode('mi',tokens[++i])));
+    if(token==='_'&&nodes.length&&tokens[i+1]){
+      const small=tokens[++i].replace(/[{}]/g,'');
+      nodes.push(mathNode('msub',null,nodes.pop(),mathNode(/^\d+$/.test(small)?'mn':'mi',small)));
+    }
     else if([...token].every(c=>subs.has(c))&&nodes.length)nodes.push(mathNode('msub',null,nodes.pop(),mathNode('mi',[...token].map(c=>subs.get(c)).join(''))));
-    else if(token==='²'&&nodes.length)nodes.push(mathNode('msup',null,nodes.pop(),mathNode('mn','2')));
+    else if((token==='²'||token==='⁴')&&nodes.length)nodes.push(mathNode('msup',null,nodes.pop(),mathNode('mn',token==='²'?'2':'4')));
     else nodes.push(mathNode(/^\d/.test(token)?'mn':/^\p{L}/u.test(token)?'mi':'mo',token));
   }
   return mathNode('mrow',null,...nodes);
 }
 function equationPart(text){
+  if(text.trim()==='h + v²/2 + gz')return mathNode('mrow',null,mathTokens('h +'),equationPart('v²/2'),mathTokens('+ gz'));
+  if(text.trim()==='f(L/D)ρv²/2')return mathNode('mrow',null,mathTokens('f'),equationPart('L/D'),equationPart('ρv²/2'));
   let depth=0;
   const slots=[];
   for(let i=0;i<text.length;i++){
@@ -808,10 +835,15 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('lesson-key-concepts').replaceChildren(...(detail?.ideas ?? []).map(text => item('li',text)));
   $('lesson-formula-definitions').replaceChildren(...(detail?.formulas ?? []).map(([formula, explanation]) => {
     const card = item('article'); card.className = 'formula-card';
-    const math = item('div'); math.className = 'equation-panel'; showEquation(math,formula);
-    const label = item('p','Donde:'); label.className = 'formula-label';
+    const math = item('div'); math.className = 'equation-panel'; showEquation(math,theoryMath(formula));
+    const label = item('p','Variables y condiciones'); label.className = 'formula-label';
     const terms = item('ul'); terms.className = 'formula-terms';
-    explanation.split(';').map(term => term.trim()).filter(Boolean).forEach(term => terms.append(item('li',term)));
+    explanation.split(';').map(term => term.trim()).filter(Boolean).forEach(term => {
+      const li=item('li'), colon=term.indexOf(':');
+      if(colon>0 && colon<22)li.append(variableLabel(term.slice(0,colon)),term.slice(colon+1));
+      else li.textContent=term;
+      terms.append(li);
+    });
     card.append(math,label,terms); return card;
   }));
   $('lesson-units').textContent = units;
@@ -914,12 +946,12 @@ selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exerc
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=20261209-18').then(module => {
+import('./src/maquetas.mjs?v=estudio-3').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);
   const selectedPart = $('equipment-parts').querySelector('button[aria-pressed="true"]');
-  if(selectedPart) selectPart(Number(selectedPart.dataset.partIndex));
+  if(selectedPart) plant.selectTheoryPart(Number(selectedPart.dataset.partIndex));
   calculate();
 }).catch(() => {
   $('weekly-view').textContent = 'La vista 3D requiere WebGL y acceso a Three.js. Puedes practicar con el esquema y los cálculos.';
@@ -928,4 +960,6 @@ import('./src/maquetas.mjs?v=20261209-18').then(module => {
   $('weekly-focus').disabled = true;
   $('weekly-equipment').disabled = true;
   $('theory-camera').disabled = true;
+  $('theory-whole').disabled = true;
+  $('theory-model-view').textContent='El visor 3D necesita WebGL y acceso a Three.js.';
 });
