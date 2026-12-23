@@ -2,9 +2,9 @@ import { renderChemistry } from './src/quimica-teoria.mjs?v=20261209-5';
 import { byId as $, format } from './src/dom.mjs?v=20261206-5';
 import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simuladores.mjs?v=20261206-9';
 import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
-import { setChartCase } from './src/cartas.mjs?v=20261206-5';
+import { clearChart, readAirPoint, setChartCase } from './src/cartas.mjs?v=taller-4';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
-import { descripcionEquipo, descripcionParte } from './src/equipos-teoria.mjs?v=estudio-2';
+import { descripcionEquipo, descripcionParte, equipmentFor } from './src/equipos-teoria.mjs?v=taller-4';
 
 const tabs = $('weekly-tabs');
 const contentTabs = [...document.querySelectorAll('.lesson-nav [role="tab"]')];
@@ -53,12 +53,12 @@ const caseChoices = new Map();
 const saved = new Map();
 let current = 9, mode = 0, activity, inputs = [], plant;
 const theoryEquipmentByWeek = {
-  1:['grader','mixer','dryer','mill','crusher','exchanger'], 2:['boiler'], 3:['humidifier','heater','mixer','water-boiler'],
-  4:['mixer','splitter','bypass'], 5:['reactor','reactor-combustion'],
+  1:['grader','mixer','dryer','mill','crusher','exchanger'], 2:['boiler'], 3:['humidifier','warm-air','mix-air','water-boiler'],
+  4:['mixer','splitter','bypass','column'], 5:['reactor','reactor-combustion'],
   6:['heater','exchanger'], 7:['evaporator','pump','exchanger','recycle','purge'],
   9:['pipe','pump','valve'], 10:['pump','pump-pd','fan','fan-axial','fan-mixed','screw','compressor-piston','compressor-centrifugal','compressor-axial','compressor-multi'],
-  11:['exchanger','heater','wall'], 12:['dryer','traydryer','fan'],
-  13:['column','distillation','absorber','crystal-cool','crystal-evap','filterpress','rotary-filter','settler','centrifuge'],
+  11:['exchanger','heater','wall'], 12:['dryer','traydryer','fan','cool-air'],
+  13:['column','distillation','absorber','crystal-cool','crystal-evap','evaporator','filterpress','rotary-filter','settler','centrifuge'],
   14:['chiller','evaporator','screw','exchanger','valve']
 };
 function updateTheoryEquipment(kind) {
@@ -263,10 +263,10 @@ function drawOverview(data) {
 
 function renderOverview(values=[],solution=null){
   const box=$('weekly-streams-visual');
-  const data=solution?.balance?null:(solution?.overview??balanceOverview(values,solution));
+  const data=!solution||solution.balance?null:(solution?.overview??balanceOverview(values,solution));
   box.hidden=!data;
   $('weekly-route').classList.toggle('visually-replaced',!!data);
-  if(!data)return;
+  if(!data){$('weekly-balance-equations').replaceChildren();return;}
   drawOverview(data);
   showEquation($('weekly-balance-equations'),data.eq);
 }
@@ -607,6 +607,7 @@ function renderCycle(points) {
   cyclePoints=points??[];
   cycleFrame.replaceChildren();
   $('cycle-state-rows').replaceChildren();
+  probeCoordinates=null;
   if(!points)return;
   drawCycle();
 }
@@ -698,12 +699,16 @@ function drawCycle() {
 cycleFrame.addEventListener('click',e=>probeCoordinates?.(e.clientX,e.clientY));
 [$('mollier-p'),$('mollier-h')].forEach(control=>control.addEventListener('input',()=>{if(cyclePoints.length)drawCycle();}));
 
-function calculate() {
+const boundsFormat=new Intl.NumberFormat('es-PE',{maximumFractionDigits:9});
+function calculate({keepChart=false}={}) {
+  inputs.forEach(input=>input.removeAttribute('aria-invalid'));
   const values = inputs.map(input => input.valueAsNumber);
   for (const [i, value] of values.entries()) {
     const { label, min, max } = activity.inputs[i];
     if (!Number.isFinite(value) || value < min || value > max) {
-      return error('Revisa «'+label+'». Usa un valor entre '+format.format(min)+(Number.isFinite(max)?' y '+format.format(max):' o mayor')+'.');
+      inputs[i].setAttribute('aria-invalid','true');
+      const range=Number.isFinite(max)?'entre '+boundsFormat.format(min)+' y '+boundsFormat.format(max):'mayor o igual a '+boundsFormat.format(min);
+      return error('Revisa «'+label+'». Usa un valor '+range+'.');
     }
   }
   let solution;
@@ -738,8 +743,10 @@ function calculate() {
   renderDiagramValues(values,solution);
   refreshGuide(solution);
   renderCycle(solution.cycle);
-  setChartCase(activity.chart, { point:solution.chartPoint, airChart:solution.airChart });
-  plant?.setFlowSpeed(values[0] / activity.inputs[0].value);
+  if(!keepChart)setChartCase(activity.chart, { point:solution.chartPoint, airChart:solution.airChart });
+  // Las temperaturas, presiones y superficies no determinan la velocidad visual.
+  const driver=activity.inputs.findIndex(input=>['kg/s','kg/h','mol/s','m³/h','Nm³/h','m/s'].includes(input.unit));
+  plant?.setFlowSpeed(driver<0?1:values[driver]/activity.inputs[driver].value);
   saved.set(current+':'+mode, values);
 }
 
@@ -766,7 +773,9 @@ function error(message) {
   result.classList.add('input-error');
   result.textContent = message;
   $('weekly-steps').replaceChildren();
-  renderRoute();
+  $('weekly-route').replaceChildren();
+  if(activity.chart)clearChart();
+  plant?.setFlowSpeed(null);
   renderBalanceSheet(null);
   renderOverview();
   renderDiagramValues();
@@ -776,7 +785,8 @@ function error(message) {
 
 $('chart-apply').addEventListener('click', () => {
   if (activity.type !== 'humidifier') return;
-  const chartValues = [$('chart-x'),$('chart-y'),$('chart-pressure')].map(control => control.value);
+  const chartValues=readAirPoint();
+  if(!chartValues)return;
   inputs.forEach((input,i) => { input.value=chartValues[i]; });
   calculate();
 });
@@ -808,9 +818,11 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   activity = cases ? cases[mode] : lesson;
   const equipmentTypes = theoryEquipmentByWeek[index+1] ?? [activity.type];
   const theorySelect = $('theory-equipment-select');
-  const previous = theorySelect.dataset.week === String(index) ? theorySelect.value : '';
+  const previous = theorySelect.dataset.week === String(index) && theorySelect.dataset.case===String(mode) ? theorySelect.value : '';
   theorySelect.replaceChildren(...equipmentTypes.map(kind=>new Option(descripcionEquipo(kind)[0],kind)));
-  theorySelect.value = equipmentTypes.includes(previous) ? previous : equipmentTypes[0];
+  const related=equipmentFor(activity);
+  theorySelect.value = [previous,related].find(kind=>equipmentTypes.includes(kind))??equipmentTypes[0];
+  theorySelect.dataset.case=String(mode);
   theorySelect.dataset.week = String(index);
   updateTheoryEquipment(theorySelect.value);
   baseMetrics = new Map(activity.solve(activity.inputs.map(spec => spec.value)).metrics.map(metric => [metric.label,metric.value]));
@@ -924,10 +936,11 @@ $('s10-select').addEventListener('change', () => {
 });
 $('weekly-reset').addEventListener('click', () => {
   saved.delete(current+':'+mode);
+  plant?.resetPlant();
   activate(current);
 });
 $('weekly-fields').addEventListener('submit', event => event.preventDefault());
-$('weekly-compare').addEventListener('change', calculate);
+$('weekly-compare').addEventListener('change', ()=>calculate({keepChart:true}));
 
 function fromHash() {
   const match = location.hash.match(/^#semana-(\d+)$/);
@@ -938,15 +951,18 @@ addEventListener('hashchange', () => {
   if (index !== null) { selectPage('course'); activate(index); }
   else if (location.hash === '#inicio' || !location.hash) selectPage('home');
   else if (location.hash === '#referencias' || location.hash.startsWith('#ref-')) selectPage('references');
-  else if (['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash)) selectPage('course');
+  else if (['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash)) {
+    selectPage('course');
+    if(location.hash==='#weekly-exercises')selectLessonView('practice');
+  }
 });
 $('count').textContent = available.length;
-selectLessonView('theory');
+selectLessonView(location.hash==='#weekly-exercises'?'practice':'theory');
 selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash) ? 'course' : location.hash === '#referencias' || location.hash.startsWith('#ref-') ? 'references' : 'home');
 activate(fromHash() ?? 0);
 if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
-import('./src/maquetas.mjs?v=estudio-3').then(module => {
+import('./src/maquetas.mjs?v=taller-4').then(module => {
   plant = module;
   plant.updatePlant(activity);
   plant.updateTheoryEquipment($('theory-equipment-select').value);

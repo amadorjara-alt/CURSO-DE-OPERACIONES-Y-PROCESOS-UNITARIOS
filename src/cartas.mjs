@@ -87,7 +87,7 @@ function drawMoody() {
   label('Número de Reynolds · escala logarítmica',W/2,496,palette.text,'center');
   label('Transición',x(3100),bounds.top+18,palette.highlight,'center');
   const re=xInput.valueAsNumber, ratio=yInput.valueAsNumber;
-  const valid=re>0&&ratio>=0&&ratio<=.05;
+  const valid=Number.isFinite(re)&&re>0&&ratio>=0&&ratio<=.05;
   const factor=valid?friction(re,ratio):NaN;
   clip();
   drawCurve(3,Math.log10(2300),ex=>[x(10**ex),y(64/(10**ex))],palette.wet,2);
@@ -95,7 +95,7 @@ function drawMoody() {
     drawCurve(Math.log10(4000),8,ex=>[x(10**ex),y(friction(10**ex,r))],palette.humidity);
     label(format.format(r),bounds.right-6,y(friction(1e8,r))-3,palette.humidity,'right');
   }
-  if(valid)drawCurve(Math.log10(4000),8,ex=>[x(10**ex),y(friction(10**ex,ratio))],palette.warm,2.4);
+  if(valid&&re>=4000)drawCurve(Math.log10(4000),8,ex=>[x(10**ex),y(friction(10**ex,ratio))],palette.warm,2.4);
   if(Number.isFinite(factor)&&re>=1e3&&re<=1e8&&factor>=.008&&factor<=.12){
     line(x(re),bounds.bottom,x(re),y(factor),palette.highlight,1,[5,5]);
     line(bounds.left,y(factor),x(re),y(factor),palette.highlight,1,[5,5]);
@@ -104,12 +104,18 @@ function drawMoody() {
   ctx.restore();axis();
   $('chart-value').textContent=!valid?'Ingresa Re positivo y una rugosidad relativa entre 0 y 0,05.'
     :!Number.isFinite(factor)?'Zona de transición. El modelo deja el factor sin asignar.'
-    : re<1e3||re>1e8?'El Reynolds está fuera del intervalo visible de la carta. Se muestra el cálculo.'
+    : re<1e3||re>1e8||factor<.008||factor>.12?'El punto está fuera del intervalo visible de la carta. Se muestra el cálculo.'
     :re<2300?'Régimen laminar. Lee la línea f = 64/Re.':'Régimen turbulento. La línea resaltada corresponde a la rugosidad ingresada.';
   values(valid?[['Reynolds',format.format(re)],['ε/D',format.format(ratio)],['Factor de Darcy',Number.isFinite(factor)?format.format(factor):'—']]:[]);
 }
 
+export function readAirPoint(){
+  const t=xInput.valueAsNumber,rh=yInput.valueAsNumber,p=pressureInput.valueAsNumber;
+  return kind==='air'&&t>=0&&t<=60&&rh>=0&&rh<=100&&p>=70&&p<=110 ? [t,rh,p] : null;
+}
+
 function drawPsychrometric() {
+  $('chart-apply').disabled=!readAirPoint();
   const pressure=pressureInput.valueAsNumber;
   const x=t=>lerp(t,0,60,bounds.left,bounds.right);
   const y=w=>lerp(w,0,omegaTop,bounds.bottom,bounds.top);
@@ -169,7 +175,7 @@ function drawPsychrometric() {
   }
   for(const p of chartPoints)dot(x(p.t),y(p.omega),p.label,palette.cyan);
   const t=xInput.valueAsNumber, rh=yInput.valueAsNumber;
-  const valid=t>=0&&t<=60&&rh>=0&&rh<=100;
+  const valid=!!readAirPoint();
   if(valid){
     const omega=humidity(t,rh,pressure)/1000;
     const state=moistAirState(t,omega,pressure);
@@ -180,10 +186,12 @@ function drawPsychrometric() {
     if(omega<=omegaTop){
       line(bounds.left,y(omega),x(t),y(omega),palette.highlight,1,[4,4]);
       line(x(t),y(omega),x(t),bounds.bottom,palette.highlight,1,[4,4]);
-      if(state.dew!==null&&state.dew>=0)dot(x(state.dew),y(omega),'Rocío',palette.cyan);
-      dot(x(t),y(omega),'Lectura',palette.warm);
+      const nearDew=state.dew!==null&&state.dew>=0&&x(t)-x(state.dew)<64;
+      if(state.dew!==null&&state.dew>=0&&!nearDew)dot(x(state.dew),y(omega),'Rocío',palette.cyan);
+      dot(x(t),y(omega),rh===100?'Saturación':'Lectura',palette.warm);
     }
     $('chart-value').textContent=omega>omegaTop?'El estado está por encima de la escala de humedad visible. Las propiedades calculadas aparecen abajo.':
+      chartPoints.length===3?(chartPoints[2].label==='M'?'A y B se mezclan en M. El punto dorado es tu lectura independiente.':'El aire se enfría de A a R y después pierde humedad hasta B.') :
       chartPoints.length===2?'A → B muestra el cambio del aire en el ejercicio. El punto dorado es tu lectura independiente.':
         'Proyecta el punto al eje horizontal para leer el bulbo seco y al eje derecho para leer la razón de humedad.';
     values([
@@ -214,12 +222,18 @@ function drawPsychrometric() {
 }
 
 function redraw(){
-  if(!ctx)return;
+  if(!ctx||!kind)return;
   if(kind==='moody')drawMoody();else drawPsychrometric();
 }
 
 export function setChartCase(mode,{ point, airChart } = {}) {
-  if(!mode)return;
+  if(!mode){
+    kind=null;
+    plot=null;
+    synced=[];
+    segments=null;
+    return;
+  }
   kind=mode;
   const moody=mode==='moody';
   $('chart-air-controls').hidden=moody;
@@ -230,7 +244,7 @@ export function setChartCase(mode,{ point, airChart } = {}) {
   yInput.max = moody ? '.05' : '100';
   if(moody)xInput.removeAttribute('max');else xInput.max='60';
   if(moody){
-    synced=[];
+    synced=[];segments=null;
     const [x,y]=point ?? [100000,.001];
     xInput.value=x;
     yInput.value=y;
@@ -246,12 +260,25 @@ export function setChartCase(mode,{ point, airChart } = {}) {
   redraw();
 }
 
-[xInput,yInput,pressureInput,$('chart-layer-h'),$('chart-layer-wet'),$('chart-layer-v'),$('chart-layer-abs')].forEach(node=>node.addEventListener('input',redraw));
+// Al editar la presión manualmente se desvincula el recorrido del ejercicio.
+[xInput,yInput,$('chart-layer-h'),$('chart-layer-wet'),$('chart-layer-v'),$('chart-layer-abs')].forEach(node=>node.addEventListener('input',redraw));
 pressureInput.addEventListener('input',()=>{
-  // The learner can inspect a new chart pressure independently of the exercise points.
   synced=[];
+  segments=null;
   redraw();
 });
+
+export function clearChart(){
+  synced=[];
+  segments=null;
+  plot=null;
+  xInput.value='';
+  yInput.value='';
+  redraw();
+  $('chart-value').textContent='Corrige los datos del ejercicio o ingresa otra lectura en la carta.';
+  $('chart-apply').disabled=true;
+}
+
 canvas.addEventListener('click',event=>{
   if(!plot||kind!=='air')return;
   const rect=canvas.getBoundingClientRect(), px=(event.clientX-rect.left)*W/rect.width, py=(event.clientY-rect.top)*H/rect.height;
@@ -259,6 +286,8 @@ canvas.addEventListener('click',event=>{
   const t=lerp(px,bounds.left,bounds.right,0,60), omega=lerp(py,bounds.bottom,bounds.top,0,omegaTop);
   const rh=vaporPressure(omega,plot.pressure)/saturationPressure(t)*100;
   if(rh>100.05){
+    yInput.value='';
+    redraw();
     $('chart-value').textContent='Ese punto queda sobre la curva de saturación. Selecciona un punto por debajo de ella.';
     return;
   }

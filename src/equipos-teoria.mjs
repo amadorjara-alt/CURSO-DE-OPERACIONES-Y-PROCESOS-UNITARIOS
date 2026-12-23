@@ -1,5 +1,18 @@
 // Ilustraciones didácticas; los componentes pueden variar entre equipos reales.
+// Una operación de balance puede usar equipos distintos según la corriente.
+export function equipmentFor(activity){
+  if(activity.type==='splitter')return 'column';
+  if(activity.type==='quinoa')return 'grader';
+  if(activity.chart==='air'){
+    return ({mixer:'mix-air',heater:'warm-air',exchanger:'cool-air'})[activity.type]??activity.type;
+  }
+  return activity.type;
+}
+
 const equipos={
+'mix-air':['Cámara de mezcla de aire','Dos entradas con compuertas llevan el aire a un plénum común. La mezcla se forma por el contacto entre las corrientes.','En climatización se combina aire de retorno con aire exterior antes de acondicionarlo.',['Admisión de aire A','Admisión de aire B','Compuertas de mezcla','Plénum de mezcla','Descarga de aire mezclado'],'camara'],
+'warm-air':['Batería de calentamiento de aire','El aire circula por fuera de tubos con aletas. Un fluido caliente cede energía a través de las paredes metálicas.','Precalentamiento del aire de secado. Al subir la temperatura sin añadir vapor, baja la humedad relativa.',['Entrada de aire','Tubos con aletas','Colectores de calefacción','Sonda de temperatura','Salida de aire caliente'],'calor'],
+'cool-air':['Serpentín de enfriamiento','El aire cede energía al serpentín. Cuando la superficie está por debajo del punto de rocío del aire, parte del vapor se condensa y cae a la bandeja.','Deshumidificación y climatización de ambientes con control de temperatura.',['Entrada de aire','Tubos con aletas','Colectores de agua fría','Bandeja y sifón','Salida de aire tratado'],'calor'],
 quinoa:['Línea de procesamiento de quinua','Conjunto de operaciones que acondiciona, seca y reduce el tamaño del grano.','Preparar materias primas agroalimentarias.',['Tolva de alimentación','Equipo de limpieza','Lavador o acondicionador','Secador','Molino'],'linea'],
 boiler:['Caldera','Equipo que transfiere al agua la energía liberada por un combustible para producir agua caliente o vapor.','Suministrar calor o vapor a un proceso.',['Quemador y cámara de combustión','Superficie de intercambio','Entrada de agua','Salida de vapor','Chimenea y controles'],'calor'],
 humidifier:['Cámara de aire húmedo','Recinto donde se modifican o estudian las condiciones del aire y del vapor de agua.','Acondicionamiento de aire y estudio psicrométrico.',['Conducto de entrada','Cámara de tratamiento','Sistema de humidificación','Sensores','Conducto de salida'],'camara'],
@@ -49,6 +62,17 @@ distillation:['Columna de destilación','Columna que separa componentes aprovech
 export function descripcionEquipo(type){return equipos[type];}
 export function descripcionParte(nombre){
   const reglas=[
+    [/accesorios/i,'Los cambios de dirección y de sección aportan resistencia local al paso del fluido.'],
+    [/cilindro y culata/i,'El cilindro guía el pistón. La culata cierra la cámara y aloja las válvulas de admisión y descarga.'],
+    [/^tambor$/i,'Al girar, sumerge una parte del medio filtrante en la suspensión y lleva la torta hasta el rascador.'],
+    [/sistema de vacío/i,'Reduce la presión dentro del tambor para que el líquido atraviese el medio filtrante.'],
+    [/plénum/i,'En esta cámara se redistribuyen las dos corrientes de aire y se mezclan antes de salir al conducto común.'],
+    [/compuertas de mezcla/i,'La inclinación de las lamas modifica la resistencia al paso del aire en cada entrada.'],
+    [/admisión de aire [AB]/i,'Recibe una corriente de aire con su propio caudal de aire seco, temperatura y humedad relativa.'],
+    [/tubos con aletas/i,'Las aletas aumentan la superficie de contacto con el aire y conducen calor entre este y los tubos.'],
+    [/colectores/i,'Distribuyen el fluido entre los tubos y reúnen el retorno sin mezclarlo con la corriente de aire.'],
+    [/sonda de temperatura/i,'Mide la temperatura de salida para regular el aporte de calor.'],
+    [/bandeja y sifón/i,'La bandeja reúne el agua condensada. El sello de agua del sifón limita la entrada de aire por el drenaje.'],
     [/pistón y vástago/i,'El vástago transmite el movimiento alternativo al pistón. La compresión ocurre cuando disminuye el volumen de la cámara.'],
     [/álabes del rotor/i,'Los álabes móviles transfieren energía al gas. Los fijos lo desaceleran y lo orientan hacia la etapa siguiente.'],
     [/brida de salida/i,'Une la descarga al conducto y proporciona una superficie de apoyo para la junta de sellado.'],

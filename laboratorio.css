@@ -244,3 +244,30 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .reaction-states{color:#a9c9d7;font-size:.9rem}.reaction-charge{padding:11px 13px;border-left:3px solid #6cdccf;background:#0c2330;border-radius:4px}
 .unit-intro{margin:22px 0;padding:18px;border:1px solid #416d7c;border-radius:12px;background:#102a39}.unit-intro h4:first-child{margin-top:0}.unit-illustration svg{width:100%;height:auto;display:block;max-width:760px}.unit-classes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.unit-class{padding:14px;background:#173b4a;border:1px solid #3c6977;border-radius:9px}.unit-class strong{color:#9be5d8}.unit-class p{font-size:.91rem;margin:7px 0 0}.unit-caption{color:#b9d6df;font-size:.9rem}
 .reaction-states ul{margin:7px 0 0;padding-left:1.4em}.reaction-states li{margin:3px 0}
+
+/* Despejar el logotipo al navegar directamente a una semana. */
+@media(min-width:781px){html{scroll-padding-top:calc(48px + clamp(60px,7.73vw,100px))}}
+@media(max-width:780px){html{scroll-padding-top:12px}}
+
+/* Solo la prosa de teoría. Las variables y ecuaciones mantienen su alineación. */
+#lesson-theory :is(#lesson-concept,#lesson-key-concepts li,#lesson-method li,
+  #equipment-definition,p:has(>#equipment-use),#equipment-part-detail,#theory-answer,
+  #chemistry-theory p:not([class])) {
+  text-align: justify;
+  text-align-last: start;
+  text-justify: inter-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 7 3 3;
+  overflow-wrap: break-word;
+}
+.theory-model-actions button:disabled {opacity:.58}
+#weekly-fields input[aria-invalid=true] {border-color:#ff9881;box-shadow:0 0 0 1px #ff9881}
+#weekly-work :is(.equipment-theory,.reaction-card,.chemistry-theory) {min-width:0}
+#semanas :is(button,select,input):focus-visible {outline:2px solid #94f0df;outline-offset:3px}
+@media(max-width:540px){
+  .theory-model-actions{gap:.45rem}
+  .theory-model-actions button{flex:1 1 43%;min-height:44px;font-size:.86rem}
+  #semanas :is(select,input[type=number]){font-size:16px}
+}
+

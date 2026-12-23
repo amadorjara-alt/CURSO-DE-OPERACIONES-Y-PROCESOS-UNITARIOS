@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { equipmentFor } from './equipos-teoria.mjs?v=taller-4';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { byId as $ } from './dom.mjs?v=20261206-5';
 
@@ -11,7 +12,7 @@ const metal = 0x9ba8ac, dark = 0x34434b, accent = 0x43bfb2, hot = 0xf3a35c, cold
 const steel=0xaebbc1, paint=0x687e83, safety=0xdca044, rubber=0x252e34;
 const parts = [];
 let renderer, scene, camera, controls, model, flow = [], conduits = [], running = false, phase = 0, last = 0, motion = 1;
-let currentKey = '';
+let currentKey = '', drives=[], elapsed=0, valid=true;
 
 function object(parent, geometry, color, x = 0, y = 0, z = 0) {
   const polished = [metal, steel, alloy].includes(color);
@@ -79,6 +80,7 @@ function line(group, points, color, radius = .085) {
   // Pórticos de conexión en los límites de la maqueta.
   for(const [n,other] of [[0,1],[vertices.length-1,vertices.length-2]]){
     const end=vertices[n],neighbor=vertices[other];
+    if(radius>.22)continue; // Los conductos de aire descansan sobre sus propias bocas.
     if(Math.abs(end.x)<2.85 || Math.abs(end.y-neighbor.y)>.02 || Math.abs(end.x-neighbor.x)<.35)continue;
     const x=end.x+Math.sign(neighbor.x-end.x)*.204;
     support(group,x,end.z,Math.max(.065,end.y-radius),.075);
@@ -173,7 +175,19 @@ function plantContext(kind) {
     box(group,[.32,.06,.32],steel,x,.03,-2.50);
   }
   box(group,[8.2,.12,.16],dark,0,2.87,-2.50);
-  // Estructura de soporte sin tuberías de servicio inconexas.
+  // Luminarias suspendidas y canaleta unidas al pórtico de servicios.
+  box(group,[8.215,.068,.099],frameColor,0,2.962,-2.50);
+  for(const x of [-2.34,0,2.34]){
+    for(const dx of [-.39,.39])rod(group,[x+dx,2.863,-2.50],[x+dx,2.644,-2.50],.017,steel);
+    box(group,[1.293,.099,.245],metal,x,2.623,-2.50);
+    const lens=box(group,[1.213,.04,.208],alloy,x,2.559,-2.50);
+    lens.material.emissive.setHex(0xaac7dc);
+    for(const side of [-1,1])box(group,[.063,.122,.261],graphite,x+side*.621,2.617,-2.50);
+  }
+  for(const z of [-2.786,-2.124])box(group,[8.73,.005,.026],safety,0,.035,z);
+  for(const x of [-4.05,4.05]){
+    for(const y of [.13,.24,2.082])box(group,[.138,.07,.145],steel,x,y,-2.50);
+  }
   for(const side of [-1,1])rod(group,[side*4.05,2.06,-2.5],[side*3.22,2.86,-2.5],.048,frameColor);
   if(kind==='quinoa'){
     // Silos de contexto; el recorrido calculado sigue siendo el de los cuatro equipos.
@@ -271,24 +285,62 @@ function platePack(group, color) {
 }
 
 
+// Cada articulación gira en sus coordenadas locales, sin mover el bastidor.
+function joint(group,center,axis,rate,build){
+  const first=group.children.length;
+  build();
+  const moving=group.children.slice(first), axle=assembly(group,...center);
+  for(const part of moving){
+    part.position.sub(axle.position);
+    axle.add(part);
+  }
+  axle.userData.animate=t=>{axle.rotation[axis]=t*rate;};
+  return axle;
+}
+function mechanisms(root){
+  const steps=[];
+  root.traverse(n=>{if(n.userData.animate)steps.push(n.userData.animate);});
+  return steps;
+}
+
 function axialRotor(group, x, radius, color, blades, twist = 0) {
   const rim = object(group, new T.TorusGeometry(radius, .055, 10, 36), metal, x, 1.05, 0);
   rim.rotation.y = Math.PI / 2;
-  for (let i=0;i<blades;i++) {
-    const angle=i*Math.PI*2/blades;
-    const blade=box(group,[.16, radius*.69,.105],color,x,1.05+Math.cos(angle)*radius*.56,Math.sin(angle)*radius*.56);
-    blade.rotation.x=angle;
+  const hub=assembly(group,x,1.05,0);
+  for(let i=0;i<blades;i++){
+    const root=assembly(hub);
+    root.rotation.x=i*2*Math.PI/blades;
+    const profile=new T.Shape();
+    profile.moveTo(-.054,.18*radius);
+    profile.quadraticCurveTo(-.108,.65*radius,-.04,.956*radius);
+    profile.lineTo(.085,.956*radius);
+    profile.quadraticCurveTo(.027,.62*radius,.053,.18*radius);
+    profile.closePath();
+    const blade=object(root,new T.ExtrudeGeometry(profile,{depth:.028,bevelSegments:2,bevelThickness:.005,bevelSize:.004,curveSegments:9}),color,0,0,-.014);
     blade.rotation.y=twist;
   }
+  if(twist>0)hub.userData.animate=t=>{hub.rotation.x=t*3.7;};
 }
 
-function gear(group,x,y,color) {
-  cylinder(group,.30,.48,color,[x,y,.15],'z');
-  cylinder(group,.10,.63,dark,[x,y,.15],'z');
-  for(let i=0;i<11;i++){
-    const angle=i*Math.PI*2/11;
-    const tooth=box(group,[.14,.13,.46],color,x+.32*Math.cos(angle),y+.32*Math.sin(angle),.15);
-    tooth.rotation.z=angle;
+function gear(group,y,sign,color) {
+  const hub=assembly(group,0,y,0);
+  hub.userData.animate=t=>{hub.rotation.z=-sign*1.55*t;};
+  const shape=new T.Shape();
+  for(let i=0;i<14;i++){
+    for(const [offset,r] of [[0,.285],[.27,.285],[.37,.38],[.64,.38],[.74,.285]]){
+      const a=(i+offset)*Math.PI/7+(sign<0?Math.PI/14:0);
+      const x=Math.cos(a)*r,dy=Math.sin(a)*r;
+      if(!i&&!offset)shape.moveTo(x,dy);else shape.lineTo(x,dy);
+    }
+  }
+  shape.closePath();
+  object(hub,new T.ExtrudeGeometry(shape,{depth:.425,bevelSize:.005,bevelThickness:.007,bevelSegments:2}),color,0,0,-.049);
+  cylinder(hub,.105,.575,dark,[0,0,.113],'z');
+  cylinder(hub,.078,.053,alloy,[0,0,.403],'z');
+  box(hub,[.041,.051,.037],graphite,0,.042,.427);
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    cylinder(hub,.032,.014,deep,[.202*Math.cos(a),.202*Math.sin(a),.386],'z');
   }
 }
 
@@ -475,9 +527,108 @@ function serviceTag(g,x,y,z,width=.239){
   for(let i=0;i<4;i++)box(tag,[i===0 ? 0.096:.128,.009,.008],alloy,.026,.036-i*.024,.009);
 }
 
+// Cámara de aire en corte, con embocaduras alineadas con los conductos de planta.
+function airCabinet(g,kind){
+  const mixing=kind==='mix-air', cool=kind==='cool-air';
+  const part=(index,build)=>markNewParts(g,index,build);
+  const inletHeights=mixing?[.665,1.485]:[1.075];
+  part(mixing?3:1,()=>{
+    skid(g,2.21,1.18);
+    for(const x of [-.96,.96])for(const z of [-.558,.558])support(g,x,z,1.94,.073);
+    for(const y of [.247,1.9]){
+      box(g,[2.09,.121,1.207],deep,0,y,0);
+      for(const z of [-.609,.609])box(g,[2.1,.037,.031],alloy,0,y,z);
+    }
+    for(const x of [-.969,.969]){
+      box(g,[.11,1.623,1.154],metal,x,1.071,0);
+      for(let j=0;j<8;j++)cylinder(g,.022,.026,alloy,[x,.375+j*.2,.605],'z');
+    }
+    box(g,[1.85,1.59,.056],graphite,0,1.075,-.581);
+    const glass=box(g,[1.864,1.606,.018],0x69c4da,0,1.074,.591);
+    glass.material.transparent=true;glass.material.opacity=.104;glass.material.depthWrite=false;glass.castShadow=false;
+    if(mixing){
+      box(g,[.59,.04,1.09],alloy,-.635,1.075,0);
+      panel(g,.774,1.622,.621,.86);
+    }else{
+      for(let i=-9;i<=9;i++){
+        const fin=box(g,[.888,1.312,.019],metal,0,1.071,i*.051);
+        fin.material.metalness=.55;
+      }
+      for(const x of [-.281,.281]){
+        for(let i=0;i<6;i++){
+          const y=.508+i*.218;
+          cylinder(g,.047,1.02,0xbc7949,[x,y,0],'z');
+          if(i%2===0){
+            const bend=object(g,new T.TorusGeometry(.109,.046,10,20,Math.PI),0xbc7949,x,y+.109,.509);
+            bend.rotation.y=Math.PI/2;bend.rotation.z=Math.PI/2;
+          }
+        }
+      }
+    }
+  });
+  for(const [index,y] of inletHeights.entries())part(index,()=>{
+    cylinder(g,.281,.37,alloy,[-1.174,y,0],'x');
+    flangeRing(g,-1.349,y,0,.302);
+    mouth(g,-1.36,y,0,.278,'-x');
+  });
+  part(4,()=>{
+    cylinder(g,.321,.37,alloy,[1.174,1.075,0],'x');
+    flangeRing(g,1.349,1.075,0,.341);
+    mouth(g,1.36,1.075,0,.314,'x');
+  });
+  part(2,()=>{
+    if(mixing){
+      inletHeights.forEach((y,i)=>{
+        for(let j=-2;j<=2;j++){
+          const pivot=assembly(g,-.63,y+j*.128,0);
+          rod(pivot,[0,0,-.55],[0,0,.542],.021,steel);
+          box(pivot,[.158,.023,1.03],i?brass:enamel,0,0,0).rotation.z=i?-.44:.36;
+          cylinder(pivot,.041,.043,deep,[0,0,.53],'z');
+        }
+        box(g,[.036,.561,.024],alloy,-.63,y,.556);
+      });
+    }else for(const sign of [-1,1]){
+      const x=.281*sign;
+      cylinder(g,.072,1.645,cool?deep:0xa85c36,[x,1.204,-.514]);
+      flange(g,x,2.014,-.514,.111,'y');
+      for(let i=0;i<6;i++)cylinder(g,.054,.137,steel,[x,.508+i*.218,-.477],'z');
+    }
+  });
+  if(!mixing)part(3,()=>{
+    if(cool){
+      box(g,[1.47,.092,1.112],enamel,0,.354,0);
+      line(g,[[.515,.354,.431],[.515,.354,.819],[.515,.148,.819],[.893,.148,.819],[.893,.263,.819],[1.244,.263,.819]],steel,.043);
+      port(g,1.241,.263,.819,.054);
+    }else{
+      gauge(g,.718,1.436,.673,.143);
+      cylinder(g,.034,.872,steel,[.718,1.436,.184],'z');
+    }
+  });
+}
+
+// Bocas abiertas de ventilación, con rejilla, transición y apoyos.
+function airEnd(g,side,height,r,stacked=false){
+  const x=side*3.415;
+  const transition=object(g,new T.CylinderGeometry(.419,r,.531,40,1,true),steel,x,height,0);
+  transition.rotation.z=-side*Math.PI/2;
+  transition.material.side=T.DoubleSide;
+  ring(g,.418,.035,x+side*.266,height,0,'x',deep);
+  for(let i=-4;i<=4;i++){
+    const y=.086*i;
+    box(g,[.048,.024,2*Math.sqrt(.417**2-y**2)],graphite,x+side*.253,height+y,0).rotation.z=-side*.38;
+  }
+  if(!stacked){
+    support(g,x,0,height-.312,.086);
+    box(g,[.407,.06,.656],steel,x,.033,0);
+  }
+}
+
 function machine(group, kind) {
   const part=(index,build)=>markNewParts(group,index,build);
   switch (kind) {
+    case 'warm-air':
+    case 'mix-air':
+    case 'cool-air': airCabinet(group,kind);break;
     case 'tank':
       vessel(group, .62, 1.36, metal);
       cylinder(group, .11, .53, accent, [0, 2.02, 0]); break;
@@ -587,15 +738,17 @@ function machine(group, kind) {
         drive(group,0,2.695,0,.715).rotation.x=Math.PI/2;
       });
       part(2,()=>{
-        cylinder(group,.046,1.88,steel,[0,1.392,0]);
-        for(const y of [.661,1.414]){
-          cylinder(group,.102,.151,deep,[0,y,0]);
-          for(let i=0;i<4;i++){
-            const arm=assembly(group,0,y,0);
-            arm.rotation.y=i*Math.PI/2+y;
-            box(arm,[.454,.155,.034],alloy,.273,0,0).rotation.x=.65;
+        joint(group,[0,0,0],'y',2.1,()=>{
+          cylinder(group,.046,1.88,steel,[0,1.392,0]);
+          for(const y of [.661,1.414]){
+            cylinder(group,.102,.151,deep,[0,y,0]);
+            for(let i=0;i<4;i++){
+              const arm=assembly(group,0,y,0);
+              arm.rotation.y=i*Math.PI/2+y;
+              box(arm,[.454,.155,.034],alloy,.273,0,0).rotation.x=.65;
+            }
           }
-        }
+        });
       });
       if(reaction)part(3,()=>{
         helix(group,0,.656,0,.718,1.126,6,.042,0xba7047);
@@ -652,8 +805,10 @@ function machine(group, kind) {
       });
       part(1,()=>{
         drive(group,0,2.585,0,.766).rotation.x=Math.PI/2;
-        cylinder(group,.047,1.898,steel,[0,1.446,0]);
-        for(const y of [.621,1.16])for(const a of [0,Math.PI/2])box(group,[.896,.108,.055],enamel,0,y,0).rotation.y=a;
+        joint(group,[0,0,0],'y',1.65,()=>{
+          cylinder(group,.047,1.898,steel,[0,1.446,0]);
+          for(const y of [.621,1.16])for(const a of [0,Math.PI/2])box(group,[.896,.108,.055],enamel,0,y,0).rotation.y=a;
+        });
       });
       part(2,()=>{
         helix(group,0,.561,0,.704,1.269,7,.05,deep);
@@ -787,21 +942,31 @@ function machine(group, kind) {
       break;
     case 'pump-pd':
       part(1,()=>{
-        box(group,[1.691,1.036,.617],deep,0,1,-.254);
-        for(const x of [-.64,.64])support(group,x,-.186,.56,.194);
-        for(const y of [.556,1.453])box(group,[1.71,.09,.518],steel,0,y,.183);
-        for(const x of [-.753,.753])box(group,[.147,.872,.518],enamel,x,1,.183);
-        for(const x of [-.74,.74,-.25,.25])for(const y of [.553,1.45])cylinder(group,.035,.076,graphite,[x,y,.45],'z');
-        const lid=box(group,[1.6,.873,.032],alloy,0,1,.472);
-        lid.material.transparent=true;lid.material.opacity=.16;lid.material.depthWrite=false;lid.castShadow=false;
+        skid(group,1.531,1.78,0,-.381);
+        for(const x of [-.385,.385])support(group,x,0,.405,.186);
+        for(const y of [.66,1.34]){
+          cylinder(group,.473,.508,deep,[0,y,-.315],'z');
+          ring(group,.422,.038,0,y,.405,'z',alloy);
+          for(const x of [-.463,.463])box(group,[.112,.76,.563],enamel,x,y,.153);
+        }
+        box(group,[.97,1.021,.515],deep,0,1,-.318);
+        for(const sign of [-1,1]){
+          const y=1+sign*.34;
+          const lid=cylinder(group,.423,.019,alloy,[0,y,.442],'z');
+          lid.material.transparent=true;lid.material.opacity=.115;lid.material.depthWrite=false;lid.castShadow=false;
+          for(let j=-3;j<=3;j++){
+            const a=j*Math.PI/6;
+            cylinder(group,.028,.056,graphite,[.421*Math.sin(a),y+sign*.421*Math.cos(a),.449],'z');
+          }
+        }
       });
-      part(2,()=>{gear(group,-.34,1,brass);gear(group,.34,1,steel);});
-      part(3,()=>driveBase(group,-.34,1,-.958,1.017));
+      part(2,()=>{gear(group,1.34,1,brass);gear(group,.66,-1,steel);});
+      part(3,()=>driveBase(group,0,.66,-.958,1.017));
       for(const side of [-1,1])part(side<0?0:4,()=>{
-        line(group,[[side*1.187,1,0],[side*.72,1,0]],metal,.156);
+        line(group,[[side*1.187,1,0],[side*.453,1,0]],metal,.156);
         port(group,side*1.187,1,0,.153,side<0?'-x':'x');
+        flange(group,side*.628,1,0,.19);
       });
-      skid(group,1.561,1.586,0,-.458);
       break;
     case 'fan-axial':
     case 'fan-mixed':
@@ -848,7 +1013,26 @@ function machine(group, kind) {
         cylinder(group,.47,.207,enamel,[0,1.734,0]);
         for(let i=0;i<6;i++)cylinder(group,.034,.221,steel,[.363*Math.cos(i*Math.PI/3),1.749,.363*Math.sin(i*Math.PI/3)]);
       });
-      part(1,()=>{cylinder(group,.35,.241,brass,[0,1.251,0]);cylinder(group,.094,.741,alloy,[0,.777,0]);});
+      part(1,()=>{
+        const piston=assembly(group);
+        cylinder(piston,.348,.219,brass,[0,1.228,0]);
+        for(const y of [1.266,1.308])ring(piston,.348,.009,0,y,0,'y',graphite);
+        const wheel=assembly(group,0,.475,0);
+        cylinder(wheel,.244,.137,deep,[0,0,0],'z');
+        cylinder(wheel,.066,.199,steel,[.202,0,.083],'z');
+        const connecting=assembly(group);
+        const length=.753;
+        cylinder(connecting,.053,length,alloy,[0,length/2,0]);
+        for(const y of [0,length])cylinder(connecting,.076,.12,steel,[0,y,0],'z');
+        wheel.userData.animate=t=>{
+          const phi=t*3.5, dx=.202*Math.cos(phi),dy=.202*Math.sin(phi);
+          wheel.rotation.z=phi;
+          connecting.position.set(dx,.475+dy,.16);
+          connecting.rotation.z=Math.asin(dx/length);
+          piston.position.y=dy+Math.sqrt(length*length-dx*dx)-length;
+        };
+        wheel.userData.animate(0);
+      });
       part(3,()=>driveBase(group,0,.482,-.842,.932));
       part(0,()=>{line(group,[[-1.03,1.749,0],[-.335,1.749,0]],deep,.11);port(group,-1.03,1.749,0,.102,'-x');});
       part(4,()=>{line(group,[[.399,1.749,0],[.923,1.749,0],[.923,2.201,0]],hot,.097);port(group,.923,2.201,0,.102,'y');gauge(group,.41,1.733,.299);});
@@ -875,11 +1059,13 @@ function machine(group, kind) {
         inlet.rotation.x=Math.PI/2;inlet.material.side=T.DoubleSide;
       });
       part(1,()=>{
-        for(let i=0;i<12;i++){
-          const arm=assembly(group,0,1.03,.374);arm.rotation.z=i*Math.PI/6;
-          box(arm,[.059,.299,.067],compress?brass:enamel,0,.263,0).rotation.z=.338;
-        }
-        cylinder(group,.139,.109,steel,[0,1.03,.384],'z');bolts(group,0,1.03,.441,.092,6,.013);
+        joint(group,[0,1.03,0],'z',-3.45,()=>{
+          for(let i=0;i<12;i++){
+            const arm=assembly(group,0,1.03,.374);arm.rotation.z=i*Math.PI/6;
+            box(arm,[.059,.299,.067],compress?brass:enamel,0,.263,0).rotation.z=.338;
+          }
+          cylinder(group,.139,.109,steel,[0,1.03,.384],'z');bolts(group,0,1.03,.441,.092,6,.013);
+        });
       });
       part(3,()=>driveBase(group,0,1.03,-.786,1.179));
       part(4,()=>{
@@ -911,6 +1097,8 @@ function machine(group, kind) {
         for(const sign of [-1,1]){
           const rotor=assembly(group,-.833,1.17,.236*sign);
           rotor.rotation.z=-Math.PI/2;
+          rotor.rotation.order='ZYX';
+          rotor.userData.animate=t=>{rotor.rotation.y=sign*2.2*t;};
           cylinder(rotor,.145,1.685,steel,[0,.841,0]);
           for(let i=0;i<4;i++){
             const thread=assembly(rotor);thread.rotation.y=i*Math.PI/2+sign*.36;
@@ -995,7 +1183,17 @@ function machine(group, kind) {
     case 'dryer':
       part(1,()=>{
         skid(group,1.72,.96);
-        cylinder(group,.592,1.686,steel,[0,1.03,0],'x');
+        joint(group,[0,1.03,0],'x',.68,()=>{
+          cylinder(group,.592,1.686,steel,[0,1.03,0],'x');
+          for(let i=0;i<8;i++){
+            const angle=i*Math.PI/4;
+            box(group,[1.485,.02,.034],metal,0,1.03+.59*Math.cos(angle),.59*Math.sin(angle)).rotation.x=angle;
+          }
+          for(let i=0;i<36;i++){
+            const angle=i*Math.PI/18;
+            box(group,[.088,.051,.051],brass,0,1.03+.647*Math.cos(angle),.647*Math.sin(angle)).rotation.x=angle;
+          }
+        });
         for(const x of [-.565,.565]){
           cylinder(group,.646,.141,graphite,[x,1.03,0],'x');
           for(const dx of [-.07,.07])ring(group,.639,.019,x+dx,1.03,0,'x',alloy);
@@ -1048,6 +1246,10 @@ function machine(group, kind) {
     case 'grader': {
       const deck=assembly(group,0,1,0);
       deck.rotation.z=-.115;
+      deck.userData.animate=t=>{
+        deck.position.x=.013*Math.sin(20*t);
+        deck.position.y=1+.016*Math.cos(20*t);
+      };
       markNewParts(group,0,()=>{
         funnel(group,-.51,1.37,0,.8,.86,.43,.32);
         for(const z of [-.43,.43]){
@@ -1104,19 +1306,23 @@ function machine(group, kind) {
         serviceTag(group,.615,.407,.583);
       });
       part(0,()=>{
-        cylinder(group,.555,1.61,steel,[0,1.1,0],'x');
-        for(const x of [-.765,.765]){
-          cylinder(group,.587,.074,steel,[x,1.1,0],'x');
-          for(let i=0;i<5;i++)box(group,[.075,1.041,.039],deep,x*1.03,1.10,0).rotation.x=i*Math.PI/5;
-        }
+        joint(group,[0,1.1,0],'x',-.59,()=>{
+          cylinder(group,.555,1.61,steel,[0,1.1,0],'x');
+          for(const x of [-.765,.765]){
+            cylinder(group,.587,.074,steel,[x,1.1,0],'x');
+            for(let i=0;i<5;i++)box(group,[.075,1.041,.039],deep,x*1.03,1.10,0).rotation.x=i*Math.PI/5;
+          }
+        });
       });
       part(1,()=>{
-        cylinder(group,.572,1.457,0xc8baa0,[0,1.10,0],'x');
-        for(let i=0;i<20;i++){
-          const a=i*Math.PI/10;
-          rod(group,[-.744,1.1+.57*Math.cos(a),.57*Math.sin(a)],[.744,1.1+.57*Math.cos(a),.57*Math.sin(a)],.009,steel);
-        }
-        for(const x of [-.72,-.36,0,.36,.72])ring(group,.58,.012,x,1.10,0,'x',dark);
+        joint(group,[0,1.1,0],'x',-.59,()=>{
+          cylinder(group,.572,1.457,0xc8baa0,[0,1.10,0],'x');
+          for(let i=0;i<20;i++){
+            const a=i*Math.PI/10;
+            rod(group,[-.744,1.1+.57*Math.cos(a),.57*Math.sin(a)],[.744,1.1+.57*Math.cos(a),.57*Math.sin(a)],.009,steel);
+          }
+          for(const x of [-.72,-.36,0,.36,.72])ring(group,.58,.012,x,1.10,0,'x',dark);
+        });
       });
       part(3,()=>{line(group,[[.89,1.1,0],[1.291,1.1,0],[1.291,.405,0],[1.603,.405,0]],deep,.096);port(group,1.604,.405,0,.1);gauge(group,1.291,.829,.112);});
       part(4,()=>{
@@ -1144,7 +1350,12 @@ function machine(group, kind) {
         liquor.material.transparent=true;liquor.material.opacity=.48;liquor.material.depthWrite=false;liquor.castShadow=false;
         cylinder(group,.038,1.024,alloy,[0,.883,0]);
         drive(group,0,1.51,0,.519).rotation.x=Math.PI/2;
-        for(const sign of [-1,1])rod(group,[0,.359,0],[sign*.87,.655,0],.047,brass);
+        joint(group,[0,0,0],'y',.4,()=>{
+          for(const sign of [-1,1]){
+            rod(group,[0,.359,0],[sign*.87,.655,0],.047,brass);
+            for(let i=1;i<=4;i++)box(group,[.167,.071,.048],deep,sign*.187*i,.32+.062*i,0).rotation.y=.43;
+          }
+        });
       });
       part(3,()=>{line(group,[[.912,1.083,.254],[1.43,1.083,.254]],enamel,.098);port(group,1.426,1.083,.254,.098);});
       part(4,()=>{line(group,[[0,.289,0],[0,.131,0],[0,.131,1.231]],dark,.076);port(group,0,.131,1.227,.075,'z');});
@@ -1164,10 +1375,16 @@ function machine(group, kind) {
         panel(group,.59,.443,.507,.884);serviceTag(group,-.514,.505,.474);
       });
       part(0,()=>{
-        const rotor=object(group,new T.CylinderGeometry(.185,.366,1.193,48),steel,0,1.068,0);
-        rotor.rotation.z=Math.PI/2;
-        for(let i=0;i<9;i++)ring(group,.206+.02*i,.024,-.494+i*.124,1.068,0,'x',brass);
-        cylinder(group,.069,1.612,graphite,[0,1.068,0],'x');
+        joint(group,[0,1.068,0],'x',2.36,()=>{
+          const rotor=object(group,new T.CylinderGeometry(.185,.366,1.193,48),steel,0,1.068,0);
+          rotor.rotation.z=Math.PI/2;
+          const spiral=Array.from({length:180},(_,i)=>{
+            const u=i/179,r=.187+.178*u;
+            return new T.Vector3(1.155*(u-.5),1.068+r*Math.cos(u*16*Math.PI),r*Math.sin(u*16*Math.PI));
+          });
+          object(group,new T.TubeGeometry(new T.CatmullRomCurve3(spiral),220,.019,9),brass);
+          cylinder(group,.069,1.612,graphite,[0,1.068,0],'x');
+        });
       });
       part(2,()=>{line(group,[[-1.124,1.068,0],[-.691,1.068,0]],metal,.104);port(group,-1.124,1.068,0,.108,'-x');});
       part(3,()=>driveBase(group,1.133,1.068,0,1.006,'-x'));
@@ -1240,12 +1457,17 @@ function machine(group, kind) {
         const jaw=assembly(group,.027,1.17,0);jaw.rotation.z=-.4;
         box(jaw,[.22,1.055,.82],enamel,0,0,0);
         for(let i=-5;i<=5;i++)box(jaw,[.085,1,.05],steel,-.126,0,i*.074);
+        const pivot=assembly(group,.215,1.51,0);
+        pivot.add(jaw);
+        jaw.position.sub(pivot.position);
+        pivot.userData.animate=t=>{pivot.rotation.z=.043*Math.sin(t*4.3);};
         cylinder(group,.156,1.21,steel,[.215,1.51,0],'z');
         rod(group,[-.02,.87,0],[.565,.87,0],.087,steel);
       });
       markNewParts(group,3,()=>{
         for(const z of [-.607,.607]){
           const wheel=assembly(group,.215,1.51,z);
+          wheel.userData.animate=t=>{wheel.rotation.z=4.3*t;};
           ring(wheel,.376,.052,0,0,0,'z',brass);
           for(let i=0;i<3;i++)box(wheel,[.726,.065,.081],brass,0,0,0).rotation.z=i*Math.PI/3;
           cylinder(wheel,.128,.192,deep,[0,0,0],'z');
@@ -1323,7 +1545,27 @@ function rebuild(activity) {
   model = new T.Group();
   scene.add(model);
   plantContext(activity.type);
-  if (activity.type === 'chiller') {
+  const kind=equipmentFor(activity);
+  if(['warm-air','cool-air','mix-air','humidifier','fan','fan-axial','fan-mixed'].includes(kind)){
+    const fan=kind.startsWith('fan'),radial=kind==='fan',humid=kind==='humidifier',mix=kind==='mix-air';
+    const radius=fan?(radial ? 0.313:.433):.246;
+    const y=fan?(radial?1.03:1.05):humid ? 0.91:1.075;
+    const end=fan?(radial?1.073:1.022):humid?1.272:1.36;
+    const inlet=device(mix?'Aire A':'Admisión de aire','La rejilla comunica el conducto con el exterior.');
+    airEnd(inlet,-1,mix ? 0.665:y,radius);
+    machine(device(activity.name,activity.brief),kind);
+    const outY=radial?1.516:y;
+    airEnd(device(mix?'Mezcla de aire':'Descarga de aire','La corriente tratada se dirige al conducto de salida.'),1,outY,radial ? 0.245:radius);
+    if(mix){
+      airEnd(device('Aire B','La segunda corriente aporta aire seco, vapor y entalpía.'),-1,1.485,radius,true);
+      line(model,[[-3.151,1.485,0],[-end,1.485,0]],hot,radius);
+      for(const z of [-.307,.307])rod(model,[-3.51,.746,z],[-3.51,1.412,z],.027,graphite);
+    }
+    const feedY=mix ? 0.665:y;
+    line(model,radial?[[-3.151,y,0],[-2.231,y,0],[-2.231,y,1.578],[0,y,1.578],[0,y,.455]]:
+      [[-3.151,feedY,0],[-end,feedY,0]],cold,radius);
+    line(model,[[end,outY,0],[3.151,outY,0]],accent,radial ? 0.245:radius);
+  } else if (activity.type === 'chiller') {
     const devices = [
       ['Evaporador', '4 → 1 · absorbe calor a baja presión.', 'exchanger', -2.2, 1.36],
       ['Compresor', '1 → 2 · eleva presión y entalpía.', 'screw', 2.2, 1.36],
@@ -1350,9 +1592,9 @@ function rebuild(activity) {
       machine(device('Válvula de purga','Retira una fracción del rechazo antes de que el resto recircule.',3.508,-1.75),'valve');
     }
     if(isBypass)line(model,[[0,.91,.67],[0,.91,1.29],[0,.52,1.7]],hot);
-  } else if(activity.type==='absorber' || activity.type==='column'){
+  } else if(kind==='absorber' || kind==='column'){
     const absorption=activity.type==='absorber';
-    machine(device(activity.name,activity.brief),activity.type);
+    machine(device(activity.name,activity.brief),kind);
     const y=absorption ? 0.857:1.78;
     line(model,[[-3.65,y,0],[-1.02,y,0]],hot);
     line(model,[[.921,3.566,0],[2.115,3.566,0],[2.115,1.393,0],[3.49,1.393,0]],accent);
@@ -1386,7 +1628,7 @@ function rebuild(activity) {
     line(model,[[-1.577,2.202,0],[-1.577,2.522,0],[-1.171,2.522,0],[-1.171,1.45,.32],[-.87,1.45,.32]],hot);
     line(model,[[.87,.61,.32],[1.181,.61,.32],[1.181,1.749,0],[1.47,1.749,0]],cold);
     line(model,[[3.423,2.202,0],[3.423,2.471,0],[4.22,2.471,0]],hot);
-  } else if(['water-boiler','traydryer','filterpress','rotary-filter','settler','centrifuge','distillation','splitter','reactor-combustion','wall'].includes(activity.type)){
+  } else if(['water-boiler','traydryer','filterpress','rotary-filter','settler','centrifuge','distillation','reactor-combustion','wall'].includes(activity.type)){
     const unit=device(activity.name,activity.brief);
     machine(unit,activity.type);
     // Cada línea termina en la boquilla de su equipo. La pared solo transmite calor.
@@ -1398,7 +1640,6 @@ function rebuild(activity) {
       settler:[[[-3.44,1.018,0],[-1.472,1.018,0]],[[1.43,1.083,.254],[3.44,1.083,.254]],[[0,.131,1.227],[0,.131,1.618],[3.44,.131,1.618]]],
       centrifuge:[[[-3.44,1.068,0],[-1.124,1.068,0]],[[.489,.243,.724],[.489,.243,1.11],[3.44,.243,1.11]],[[-.489,.243,.724],[-.489,.243,1.62],[3.44,.243,1.62]]],
       distillation:[[[-3.44,1.65,0],[-1.178,1.65,0]],[[2.128,2.703,0],[3.51,2.703,0]],[[2.128,.576,0],[3.51,.576,0]]],
-      splitter:[[[-3.44,.95,0],[-1.691,.95,0]],[[1.661,.95,0],[3.44,.95,0]],[[1.661,1.76,0],[3.44,1.76,0]]],
       'reactor-combustion':[[[-3.44,1.02,0],[-1.73,1.02,0]],[[1.436,1.02,0],[3.44,1.02,0]],[[-3.44,1.755,0],[-1.705,1.755,0]]],
       wall:[]
     };
@@ -1440,7 +1681,7 @@ function rebuild(activity) {
     // Coordenadas de las conexiones físicas de cada familia.
     const ports={
       boiler:[[.664,.809,.914],[-.134,2.016,0]],
-      humidifier:[[-1.279,.91,0],[1.279,.91,0]],
+
       mixer:[[-1.03,2.4,0],[0,.174,.964]],
       reactor:[[-1.03,2.4,0],[0,.174,.964]],
       heater:[[-.94,.483,0],[.944,1.778,0]],
@@ -1448,9 +1689,9 @@ function rebuild(activity) {
       pipe:[[-1.74,.91,0],[1.74,.91,0]],
       pump:[[0,.87,.89],[1.146,1.447,.2]],
       'pump-pd':[[-1.187,1,0],[1.187,1,0]],
-      fan:[[0,1.03,.442],[1.073,1.516,0]],
-      'fan-axial':[[-1.02,1.05,0],[1.02,1.05,0]],
-      'fan-mixed':[[-1.02,1.05,0],[1.02,1.05,0]],
+
+
+
       screw:[[-1.178,1.837,-.224],[1.192,1.17,.23]],
       'compressor-piston':[[-1.03,1.749,0],[.923,2.201,0]],
       'compressor-centrifugal':[[0,1.03,.442],[1.242,2.143,0]],
@@ -1498,9 +1739,9 @@ function rebuild(activity) {
       'reactor-combustion':'Metano y aire → reactor → gases',
       wall:'Calor → pared → aislante → lado frío'
     };
-    const sequence=specialPaths[activity.type]??
+    const sequence=kind==='mix-air'?'Aire A y aire B → cámara de mezcla → aire mezclado':specialPaths[activity.type]??
       (activity.type==='chiller'?[...names,names[0]].join(' → '):names.join(' → '));
-    $('flow-legend').textContent='Flujo: '+sequence.replace(/\.$/,'')+'. Pulsa Iniciar flujo para ver la dirección de las corrientes.';
+    $('flow-legend').textContent='Flujo: '+sequence.replace(/\.$/,'')+'. Las bandas indican el sentido del flujo. Su velocidad es ilustrativa.';
   }
   // Las bandas recorren la misma curva de la malla, incluidos sus codos.
   for(const {curve,radius,color} of conduits){
@@ -1516,7 +1757,8 @@ function rebuild(activity) {
     }
   }
   selector.replaceChildren(...parts.map(({name},i)=>new Option(name,i)));
-  phase=0;
+  phase=0;elapsed=0;
+  drives=mechanisms(model);
   inspect(['chiller','quinoa'].includes(activity.type) || parts.length===1?0:1);
 }
 const yAxis=new T.Vector3(0,1,0);
@@ -1526,12 +1768,12 @@ function moveFlow(){
     const track=band.userData.track;
     band.visible=true;
     if(!track){
-      const t=(phase*2+i/flow.length)%1;
+      const t=(phase*.5+i/flow.length)%1;
       band.position.x=-.53+t*.895;
       band.material.color.setHSL(.06+t*.51,.85,.6);
       return;
     }
-    const t=(phase*4/track.count+track.shift)%1;
+    const t=(phase/track.count+track.shift)%1;
     track.curve.getPointAt(t,band.position);
     track.curve.getTangentAt(t,flowDirection);
     band.quaternion.setFromUnitVectors(yAxis,flowDirection.normalize());
@@ -1539,7 +1781,7 @@ function moveFlow(){
 }
 
 function setRunning(value) {
-  running = value;
+  running = value&&valid;
   if(renderer)renderer.shadowMap.needsUpdate=true;
   button.setAttribute('aria-pressed', value);
   button.textContent = value ? 'Pausar flujo' : 'Iniciar flujo';
@@ -1592,8 +1834,11 @@ try {
   controls.addEventListener('change',()=>{plantDirty=true;});
   renderer.setAnimationLoop(time => {
     if (!frame.clientWidth)return;
-    if (running && flow.length) {
-      phase = (phase + Math.min(.04, (time - last) / 1000) * .17 * motion) % 1;
+    if (running) {
+      const dt=Math.min(.04,Math.max(0,(time-last)/1000))*motion;
+      elapsed+=dt;
+      for(const tick of drives)tick(elapsed);
+      phase+=dt*.68;
       moveFlow();
     }
     last = time;
@@ -1601,6 +1846,9 @@ try {
     if(running || plantDirty || renderer.shadowMap.needsUpdate){renderer.render(scene,camera);plantDirty=false;}
   });
 } catch {
+  scene=null;
+  renderer=null;
+  button.disabled=selector.disabled=true;
   frame.textContent = 'Vista 3D no disponible. El esquema y los cálculos siguen activos.';
   resetCamera.disabled = true;
   focusCamera.disabled = true;
@@ -1624,6 +1872,7 @@ button.addEventListener('click', () => setRunning(!running));
 
 export function updatePlant(activity) {
   if (currentKey === activity.name) return;
+  valid=true;
   controls?.reset();
   currentKey = activity.name;
   setRunning(false);
@@ -1637,19 +1886,65 @@ export function updatePlant(activity) {
 }
 
 export function setFlowSpeed(value) {
-  // The animation is qualitative. No geometric scale or time calibration is implied.
+  valid=Number.isFinite(value)&&value>=0;
+  button.disabled=!scene||!valid;
+  if(!valid){
+    setRunning(false);
+    for(const band of flow)band.visible=false;
+    return;
+  }
+  // La velocidad es ilustrativa, sin escala de tiempo ni de longitud.
   motion = Math.max(.35, Math.min(2.2, value));
+}
+
+export function resetPlant(){
+  controls?.reset();
+  setRunning(false);
+  elapsed=phase=0;
+  for(const tick of drives)tick(0);
+  for(const band of flow)band.visible=false;
 }
 
 // Visor independiente de un solo equipo, sin modificar el simulador de práctica.
 let theoryRenderer, theoryScene, theoryCamera, theoryControls, theoryModel, theoryBase;
 let theoryDirty=true;
 const theoryFrame = $('theory-model-view');
+const runPart=$('theory-motion'), cut=$('theory-cut'), solo=$('theory-solo');
+let selectedPart=-1, isolated=false, reveal=false, playing=false;
+let theoryTime=0, previousTime=0, animations=[];
+function setPlaying(on){
+  playing=on;
+  previousTime=0;
+  if(!runPart)return;
+  runPart.setAttribute('aria-pressed',String(on));
+  runPart.textContent=on?'Pausar movimiento':'Animar mecanismo';
+}
+runPart?.addEventListener('click',()=>{
+  if(!playing && cut && !cut.hidden && !isolated)reveal=true;
+  setPlaying(!playing);
+  paintSelection();
+});
+cut?.addEventListener('click',()=>{
+  reveal=!reveal;
+  isolated=false;
+  paintSelection();
+});
+solo?.addEventListener('click',()=>{
+  if(selectedPart<0)return;
+  isolated=!isolated;
+  paintSelection();
+  frameEquipment();
+});
 
 // Encuadra cada forma desde sus vértices, incluso al cambiar de orientación.
 function frameEquipment(){
   if(!theoryModel || !theoryFrame.clientWidth)return;
-  const bounds=new T.Box3().setFromObject(theoryModel,true);
+  theoryModel.updateMatrixWorld(true);
+  const bounds=new T.Box3();
+  if(isolated){
+    theoryModel.traverseVisible(n=>{if(n.isMesh)bounds.expandByObject(n,true);});
+  }else bounds.setFromObject(theoryModel,true);
+  if(bounds.isEmpty())return;
   const center=bounds.getCenter(new T.Vector3());
   const angle={pump:1.15,wall:.87,'compressor-multi':.26,chiller:.31,crusher:.66}[theoryModel.name]??.49;
   const direction=new T.Vector3(angle,theoryModel.name==='chiller' ? 0.57:.365,1).normalize();
@@ -1659,7 +1954,7 @@ function frameEquipment(){
   const point=new T.Vector3();
   const projected=[];
   theoryModel.traverse(node=>{
-    if(!node.isMesh)return;
+    if(!node.isMesh||(isolated&&!node.visible))return;
     const pos=node.geometry.attributes.position;
     for(let i=0;i<pos.count;i+=Math.max(1,Math.floor(pos.count/160))){
       point.fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld).sub(center);
@@ -1667,13 +1962,14 @@ function frameEquipment(){
     }
   });
   // Reservar sitio para el borde de la peana sin restar protagonismo al equipo.
+  theoryBase.visible=!isolated;
   theoryBase.updateMatrixWorld(true);
   const rim=theoryBase.children[0].geometry.attributes.position;
-  for(let i=0;i<rim.count;i++){
+  for(let i=0;!isolated&&i<rim.count;i++){
     point.fromBufferAttribute(rim,i).applyMatrix4(theoryBase.children[0].matrixWorld).sub(center);
     projected.push(point.dot(right),point.dot(up),point.dot(direction));
   }
-  let distance=1;
+  let distance=isolated ? 0.43:1;
   for(let i=0;i<projected.length;i+=3){
     const span=Math.max(Math.abs(projected[i])/theoryCamera.aspect,Math.abs(projected[i+1]));
     distance=Math.max(distance,projected[i+2]+1.17*span/slope);
@@ -1730,36 +2026,51 @@ try {
     frameEquipment();
   };
   new ResizeObserver(resizeTheory).observe(theoryFrame);resizeTheory();
-  theoryRenderer.setAnimationLoop(()=>{
-    if(!theoryDirty || !theoryFrame.clientWidth)return;
+  theoryRenderer.setAnimationLoop(time=>{
+    if(!theoryFrame.clientWidth)return;
+    if(playing){
+      theoryTime+=previousTime?Math.min(.04,(time-previousTime)/1000):0;
+      previousTime=time;
+      for(const tick of animations)tick(theoryTime);
+      theoryDirty=true;
+    }
+    if(!theoryDirty)return;
     theoryRenderer.render(theoryScene,theoryCamera);theoryDirty=false;
   });
 } catch {
   theoryScene=null;
+  for(const id of ['theory-camera','theory-whole'])if($(id))$(id).disabled=true;
   theoryFrame.textContent='El modelo 3D no está disponible en este navegador. Puedes consultar su descripción y partes.';
 }
 
 export function updateTheoryEquipment(kind){
   if(!theoryScene)return;
+  if(theoryModel?.name===kind){selectTheoryPart(-1);return;}
   for(const old of [theoryModel,theoryBase]){
     if(!old)continue;
     theoryScene.remove(old);
     old.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});
   }
+  selectedPart=-1;
+  isolated=reveal=false;
+  setPlaying(false);
+  theoryTime=0;
   theoryModel=assembly(theoryScene);
   theoryModel.name=kind;
   machine(theoryModel,kind);
   if(kind==='pump' || kind==='mill'){
     const pump=kind==='pump', y=pump ? 0.87:1.65, z=pump ? 0.32:.13, count=pump?7:6;
     markNewParts(theoryModel,pump?1:2,()=>{
-      cylinder(theoryModel,pump ? 0.414:.315,.04,deep,[0,y,z-.074],'z');
-      cylinder(theoryModel,.097,.19,steel,[0,y,z],'z');
-      for(let i=0;i<count;i++){
-        const a=i*2*Math.PI/count;
-        const arm=assembly(theoryModel,0,y,z);arm.rotation.z=a;
-        box(arm,[.061,pump ? 0.34:.24,.103],steel,0,pump ? 0.234:.18,0).rotation.z=-.28;
-        if(!pump)cylinder(arm,.039,.144,graphite,[.028,.283,0],'z');
-      }
+      joint(theoryModel,[0,y,z],'z',pump?-3.15:3.32,()=>{
+        cylinder(theoryModel,pump ? 0.414:.315,.04,deep,[0,y,z-.074],'z');
+        cylinder(theoryModel,.097,.19,steel,[0,y,z],'z');
+        for(let i=0;i<count;i++){
+          const a=i*2*Math.PI/count;
+          const arm=assembly(theoryModel,0,y,z);arm.rotation.z=a;
+          box(arm,[.061,pump ? 0.34:.24,.103],steel,0,pump ? 0.234:.18,0).rotation.z=-.28;
+          if(!pump)cylinder(arm,.039,.144,graphite,[.028,.283,0],'z');
+        }
+      });
     });
   }
   const hidden={'crystal-cool':1,'compressor-piston':1,pump:1,mill:2,mixer:2,reactor:2,column:2,absorber:2,crusher:2,centrifuge:0,valve:2};
@@ -1776,6 +2087,10 @@ export function updateTheoryEquipment(kind){
     if(kind==='crusher'&&d.theoryPart===3)d.cover=true;
     if(kind==='compressor-piston'&&d.theoryPart===2)d.cover=true;
   });
+  animations=mechanisms(theoryModel);
+  if(runPart)runPart.hidden=animations.length===0;
+  if(cut)cut.hidden=hidden[kind]===undefined;
+  paintSelection();
   const bounds=new T.Box3().setFromObject(theoryModel,true);
   const size=bounds.getSize(new T.Vector3()),c=bounds.getCenter(new T.Vector3());
   theoryBase=assembly(theoryScene,c.x,bounds.min.y-.008,c.z);
@@ -1792,11 +2107,33 @@ export function selectTheoryPart(index){
   theoryModel.traverse(n=>{
     if(n.isMesh && n.userData.theoryPart===index){found=true;internal ||= n.userData.internalPart;}
   });
+  const wasIsolated=isolated;
+  selectedPart=found?index:-1;
+  if(!found)isolated=false;
+  reveal=internal;
+  if(index===-1)setPlaying(false);
+  paintSelection();
+  if(wasIsolated)frameEquipment();
+  return found;
+}
+const highlight=new T.Color(0xffb23f);
+function paintSelection(){
+  const found=selectedPart>=0;
+  if(solo){
+    solo.hidden=!found;
+    solo.setAttribute('aria-pressed',String(isolated));
+    solo.textContent=isolated?'Mostrar conjunto':'Aislar pieza';
+  }
+  if(cut){
+    cut.disabled=isolated;
+    cut.setAttribute('aria-pressed',String(reveal&&!isolated));
+    cut.textContent=reveal&&!isolated?'Ver exterior':'Ver interior';
+  }
   theoryModel.traverse(n=>{
     if(!n.isMesh)return;
-    const d=n.userData,m=n.material,selected=found && d.theoryPart===index;
-    n.visible=!d.concealed||selected;
-    const ghost=Boolean(internal && d.cover);
+    const d=n.userData,m=n.material,selected=found&&d.theoryPart===selectedPart;
+    n.visible=isolated?selected:!d.concealed||reveal;
+    const ghost=Boolean(reveal&&!isolated&&d.cover);
     const transparent=ghost || d.originalTransparent;
     if(m.transparent!==transparent){
       m.transparent=transparent;
@@ -1805,13 +2142,12 @@ export function selectTheoryPart(index){
     m.depthWrite=!ghost && d.originalDepth;
     m.opacity=ghost ? 0.108:d.originalOpacity;
     m.color.copy(d.originalColor);
-    if(selected){m.color.lerp(new T.Color(0xffb23f),.82);}
-    else if(found)m.color.multiplyScalar(.47);
-    m.emissive.setHex(selected?0x86420a:0);
+    if(!isolated&&selected)m.color.lerp(highlight,.75);
+    else if(!isolated&&found)m.color.multiplyScalar(.47);
+    m.emissive.setHex(!isolated&&selected?0x713809:0);
     n.castShadow=!ghost && d.originalOpacity===1;
   });
   theoryRenderer.shadowMap.needsUpdate=true;
   theoryDirty=true;
-  return found;
 }
 export function resetTheoryCamera(){theoryControls?.reset();}
