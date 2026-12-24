@@ -200,65 +200,243 @@ function balanceOverview(values,solution) {
   }
 }
 
+// Los trazos y sus bloques comparten una clave para seguir una corriente completa.
+const flowKinds = {
+  material: ['#5be2cd','#0e3036','Materia'],
+  energy:   ['#ffc07a','#33271d','Energía','8 5'],
+  return:   ['#a7b6ff','#202c48','Retorno','11 4 2 4'],
+  branch:   ['#94caff','#102f48','Derivación','11 4 2 4'],
+  exit:     ['#ffada9','#38242c','Salida secundaria'],
+  unit:     ['#80b3cf','#133045','Operación']
+};
+const flowNS='http://www.w3.org/2000/svg';
+function flowElement(parent, tag, attrs={}, value='') {
+  const el=document.createElementNS(flowNS,tag);
+  for (const [key,v] of Object.entries(attrs)) el.setAttribute(key,v);
+  if(value) el.textContent=value;
+  parent.append(el);
+  return el;
+}
+function flowLines(text,width,size,bold=false) {
+  const lines=[];
+  const limit=width/size;
+  const measure=s=>[...s].reduce((n,c)=>n+(/[ilíI.,'· :]/.test(c) ? .30 : /[MW%ω]/.test(c) ? .96 : /[A-ZÁÉÓÚ0-9]/.test(c) ? .68 : .56),0)*(bold?1.06:1);
+  for(const word of String(text||'').trim().split(/\s+/)){
+    if(!word)continue;
+    const last=lines.at(-1);
+    if(last && measure(last+' '+word)<=limit)lines[lines.length-1]+=' '+word;
+    else lines.push(word);
+  }
+  return lines;
+}
+function flowBoard(host,id,name,width,height){
+  const plot=flowElement(host,'svg',{xmlns:flowNS,viewBox:'0 0 '+width+' '+height,
+    class:'flow-board',role:'group','aria-label':name,'font-family':'Arial, sans-serif'});
+  if(id==='network')plot.id='weekly-balance-graphic';
+  plot.style.maxWidth=width+'px';
+  flowElement(plot,'title',{},name);
+  const backdrop=flowElement(plot,'g');
+  const links=flowElement(plot,'g');
+  const nodes=flowElement(plot,'g');
+  const used=new Set();
+  const reading=item('div');
+  reading.className='flow-reading';
+  reading.setAttribute('role','status');
+  const captions=new Map();
+  const buttons=new Map();
+  function label(x,y,value,size=15,color='#e4f3fb',weight=600,parent=nodes){
+    return flowElement(parent,'text',{x,y,'text-anchor':'middle','font-size':size,'font-weight':weight,fill:color},value);
+  }
+  function edge(path,kind='material',key='',active=true){
+    const [color,,,dash]=flowKinds[kind];
+    used.add(kind);
+    // Punta explícita, con tamaño independiente del grosor que adquiere la línea al seleccionarla.
+    const [x0,y0,...turns]=path.slice(1).split(/ |(?=[HV])/);
+    let x=+x0,y=+y0,angle=0;
+    for(const segment of turns){
+      const sx=x,sy=y;
+      const to=Number(segment.slice(1));
+      if(segment[0]==='H'){angle=to>x?0:180;x=to;}
+      else{angle=to>y?90:-90;y=to;}
+      if((kind==='return'||kind==='branch')&&Math.abs(x-sx)+Math.abs(y-sy)>216){
+        // Repetir el sentido en tramos largos a ambos lados de la etiqueta central.
+        for(const t of [.17,.83])flowElement(links,'path',{d:'M-5 -6 L2 0 L-5 6',
+          transform:'translate('+(sx+(x-sx)*t)+' '+(sy+(y-sy)*t)+') rotate('+angle+')',
+          stroke:color,'stroke-width':2.7,fill:'none',opacity:active?1:.36});
+      }
+    }
+    const line=flowElement(links,'path',{d:path,stroke:color,fill:'none','stroke-width':2.7,
+      'stroke-linejoin':'round','stroke-dasharray':dash||'none',
+      opacity:active?1:.36});
+    flowElement(links,'path',{d:'M0 0L-14 -7L-11 0L-14 7Z',class:'flow-tip',
+      transform:'translate('+x+' '+y+') rotate('+angle+')',fill:color,opacity:active?1:.36});
+    if(key) {
+      line.dataset.link=key;
+      const hit=flowElement(links,'path',{d:path,fill:'none',stroke:'transparent','stroke-width':20,class:'flow-hit','aria-hidden':'true'});
+      hit.addEventListener('click',()=>buttons.get(key)?.dispatchEvent(new Event('click')));
+    }
+  }
+  function highlight(key){
+    for(const [k,el] of buttons) el.setAttribute('aria-pressed',String(k===key));
+    for(const el of links.querySelectorAll('[data-link]'))el.setAttribute('stroke-width',el.dataset.link===key?4.6:2.7);
+    for(const row of $('weekly-port-table').rows)row.classList.toggle('flow-selected',id==='network'&&row.dataset.key===key);
+    reading.textContent=captions.get(key)||'';
+    reading.hidden=!reading.textContent;
+  }
+  function block(x,y,w,h,title,value='',kind='unit',opt={}){
+    const {key,tip,action}=opt;
+    const [accent,fill]=flowKinds[kind];
+    const g=flowElement(nodes,'g',{transform:'translate('+x+' '+y+')',class:'flow-block',opacity:opt.dim ? .62 : 1});
+    const size=opt.size||16, small=opt.small||15;
+    const rows=flowLines(title,w-17,size,true).map(t=>[t,size,700,kind==='unit'?'#f1f9ff':accent]);
+    for(const t of flowLines(value,w-16,small))rows.push([t,small,500,'#e0eef5']);
+    const total=rows.reduce((sum,[,s])=>sum+s+4,0)-4;
+    const actual=Math.max(h,total+19);
+    flowElement(g,'rect',{x:-w/2,y:-actual/2,width:w,height:actual,rx:opt.round?actual/2:10,
+      stroke:accent,'stroke-opacity':.81,'stroke-width':1.45,fill,class:'flow-shell'});
+    let cursor=-total/2;
+    for(const [line,s,weight,ink] of rows){
+      label(0,cursor+.84*s,line,s,ink,weight,g);
+      cursor+=s+4;
+    }
+    if(key){
+      captions.set(key,tip||[title,value].filter(Boolean).join(' · '));
+      buttons.set(key,g);
+      g.setAttribute('role','button');
+      g.setAttribute('tabindex','0');
+      g.setAttribute('aria-label',[title,value].filter(Boolean).join(', '));
+      g.setAttribute('aria-pressed','false');
+      g.dataset.port=key;
+      const choose=()=>{
+        if(action){action();return;}
+        highlight(key);
+      };
+      g.addEventListener('click',choose);
+      g.addEventListener('keydown',e=>{
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}
+      });
+    }
+    return actual;
+  }
+  function boundary(x,y,w,h,on=false){
+    flowElement(backdrop,'rect',{x,y,width:w,height:h,rx:15,fill:'#102432',stroke:on?'#5be2cd':'#55758b','stroke-width':on?2.5:1.6,'stroke-dasharray':'6 5'});
+  }
+  function finish(selected,legend={}){
+    const key=item('div');
+    key.className='flow-legend';
+    for(const kind of used){
+      const span=item('span',legend[kind]||flowKinds[kind][2]);
+      span.style.setProperty('--flow-color',flowKinds[kind][0]);
+      span.dataset.tone=kind;
+      key.append(span);
+    }
+    host.append(key,reading);
+    highlight(selected);
+  }
+  return {plot,links,nodes,label,edge,block,boundary,finish,highlight};
+}
+
+// La vista compacta cambia la orientación, sin reducir los textos a una miniatura.
+const flowViews=new Map();
+function fitFlow(host,draw){
+  const narrow=(host.clientWidth||window.innerWidth)<690;
+  host.replaceChildren();
+  host.classList.add('flow-host');
+  host.classList.toggle('flow-compact',narrow);
+  draw(narrow);
+  if(!flowViews.has(host))flowResize.observe(host);
+  flowViews.set(host,{narrow,draw});
+}
+const flowResize=new ResizeObserver(entries=>{
+  for(const {target,contentRect} of entries){
+    const view=flowViews.get(target);
+    if(view&&contentRect.width>0&&view.narrow!==(contentRect.width<690))fitFlow(target,view.draw);
+  }
+});
+
 function drawOverview(data) {
   const frame=$('weekly-streams-layout');
-  const ns='http://www.w3.org/2000/svg';
-  const svg=(tag,attrs={},text,parent)=>{
-    const node=document.createElementNS(ns,tag);
-    Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));
-    if(text)node.textContent=text;
-    if(parent)parent.append(node);
-    return node;
-  };
-  const wrap=(value,limit)=>{
-    const lines=[];
-    for(const word of (value||'').split(/\s+/)){
-      const prev=lines.at(-1);
-      if(prev&&prev.length+word.length+1<=limit)lines[lines.length-1]=prev+' '+word;
-      else if(word)lines.push(word);
+  // Las corrientes internas no atraviesan la frontera del ciclo.
+  const inputs=data.inlets, outputs=data.loop?data.outlets.slice(0,1):data.outlets;
+  let selected='control';
+  fitFlow(frame,compact=>{
+    const W=compact?400:860;
+    const count=Math.max(inputs.length,outputs.length);
+    const H=compact?494:Math.max(326,106*count+58);
+    const mid=W/2, y0=H/2+8;
+    const {edge,block,label,boundary,finish,highlight}=flowBoard(frame,'overview',activity.name,W,H);
+    const coreWidth=compact?340:254,coreHeight=compact?94:Math.max(148,H-156);
+    const pick=key=>()=>{selected=key;highlight(key);};
+    const note=data.loop?'El refrigerante circula dentro del ciclo. Las flechas exteriores representan el calor y el trabajo intercambiados.':
+      data.note||'Selecciona una flecha o un bloque para identificar qué cruza la frontera y en qué sentido.';
+    boundary(mid-coreWidth/2-16,y0-coreHeight/2-22,coreWidth+32,coreHeight+44);
+    block(mid,y0,coreWidth,coreHeight,activity.name,data.loop?'Circuito cerrado · '+data.outlets[1].detail:data.inside||'Volumen de control','unit',
+      {key:'control',tip:note,action:pick('control'),size:compact?17:19});
+    function ports(items,exit){
+      const direction=exit?'Salida':'Entrada';
+      const col=exit?W-122:122;
+      label(compact?mid:col,compact?(exit?H-10:24):30,exit?'SALIDAS':'ENTRADAS',13,'#add0e4',700);
+      items.forEach(({title,detail,tone},i)=>{
+        const kind=tone==='energy'?'energy':'material',key=(exit?'s':'e')+i;
+        const x=compact?(i+.5)*W/items.length:col;
+        const y=compact?(exit?H-98:98):y0+((i+.5)/items.length-.5)*(H-51);
+        const w=compact?Math.min(336,W/items.length-12):223;
+        const msg=direction+(kind==='energy'?' de energía':' de materia')+' · '+[title,detail].filter(Boolean).join(' · ')+(data.note?' — '+data.note:'');
+        const height=block(x,y,w,compact?80:74,title,detail,kind,
+          {key,action:pick(key),tip:msg,size:compact?15:16,small:compact?14:15});
+        if(compact){
+          const from=exit?y0+coreHeight/2:y+height/2,to=exit?y-height/2:y0-coreHeight/2;
+          edge('M'+x+' '+from+'V'+to,kind,key);
+        }else{
+          const from=exit?mid+coreWidth/2:col+w/2,to=exit?col-w/2:mid-coreWidth/2;
+          const dy=(i+.5)/items.length-.5;
+          const portY=y0+dy*(coreHeight-14);
+          const x1=(from+to)/2;
+          edge('M'+from+' '+(exit?portY:y)+'H'+x1+'V'+(exit?y:portY)+'H'+to,kind,key);
+        }
+      });
     }
-    return lines;
+    ports(inputs,false);
+    ports(outputs,true);
+    finish(selected,{energy:'Calor o trabajo'});
+  });
+}
+
+function diagramPorts(data,values,solution){
+  const value=name=>solution.metrics.find(m=>m.label===name);
+  const read=name=>{
+    const m=value(name);
+    return m?format.format(m.value)+' '+m.unit:'';
   };
-  const plotHeight=Math.max(262,110+Math.max(data.inlets.length,data.outlets.length)*91);
-  const plot=svg('svg',{viewBox:'0 0 860 '+plotHeight,role:'img','aria-label':'Frontera de '+activity.name+' con todas sus corrientes'});
-  svg('title',{},'Entradas y salidas de '+activity.name,plot);
-  const defs=svg('defs',{},null,plot);
-  const palette={material:'#55c6e0',energy:'#ffb87b',heat:'#ffb87b'};
-  for(const [id,color] of Object.entries(palette)){
-    const m=svg('marker',{id:'overview-'+id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:9,markerHeight:9,orient:'auto'},null,defs);
-    svg('path',{d:'M0 0L10 5L0 10Z',fill:color},null,m);
+  const energy=(t,d)=>makePort(t,d,'energy');
+  const type=activity.type;
+  if(type==='wall'){
+    const temps=values.slice(5,7);
+    return {...data,inlets:[energy('Lado caliente',Math.max(...temps)+' °C')],
+      outlets:[energy('Lado frío',Math.min(...temps)+' °C')],inside:'Calor transferido · '+data.outlets[1].detail,
+      note:'El calor atraviesa la pared desde el lado más caliente al más frío. Si ambas temperaturas coinciden, el flujo neto es cero.'};
   }
-  const text=(value,x,y,className='',anchor='middle')=>svg('text',{x,y,'text-anchor':anchor,class:className},value,plot);
-  const arrow=(d,kind)=>{
-    const kindSafe=palette[kind]?kind:'material';
-    svg('path',{d,fill:'none',stroke:palette[kindSafe],'stroke-width':2.7,'marker-end':'url(#overview-'+kindSafe+')',
-      'stroke-dasharray':kindSafe==='material'?'none':'6 4'},null,plot);
-  };
-  svg('rect',{x:286,y:37,width:288,height:plotHeight-55,rx:17,fill:'#0f2535',stroke:'#517589','stroke-width':1.4,'stroke-dasharray':'7 6'},null,plot);
-  text('ENTRADAS',112,29,'diagram-caption');
-  text('VOLUMEN DE CONTROL',430,61,'diagram-caption');
-  text('SALIDAS',747,29,'diagram-caption');
-  const top=76,bottom=plotHeight-30, span=bottom-top, center=top+span/2;
-  svg('rect',{x:316,y:top+5,width:228,height:span-10,rx:12,fill:'#153647',stroke:'#61bacb','stroke-width':1.6},null,plot);
-  const equipment=wrap(activity.name,24);
-  equipment.forEach((row,i)=>text(row,430,center-(equipment.length-1)*11+i*23,'diagram-equipment'));
-  if(data.loop)text('↻ Circuito cerrado del refrigerante',430,center+45,'diagram-caption');
-  function ports(items,exit){
-    items.forEach(({title,detail,tone},i)=>{
-      const y=top+span*(i+1)/(items.length+1);
-      const start=exit?544:218,end=exit?642:316, boxX=exit?642:13;
-      arrow('M'+start+' '+y+'H'+end,tone);
-      const titles=wrap(title,24),values=wrap(detail,29), lines=titles.length+values.length;
-      const height=Math.max(54,lines*16+19);
-      svg('rect',{x:boxX,y:y-height/2,width:205,height,rx:8,fill:tone==='energy'?'#382a23':'#112c3c',stroke:palette[tone]??palette.material,'stroke-opacity':'.8'},null,plot);
-      const y0=y-((lines-1)*16)/2+4;
-      titles.forEach((row,j)=>text(row,boxX+102.5,y0+j*16,'diagram-stream'));
-      values.forEach((row,j)=>text(row,boxX+102.5,y0+(j+titles.length)*16,'diagram-value'));
-    });
+  if(type==='reactor-combustion'){
+    return {...data,outlets:[...data.outlets,makePort('N₂ inerte',read('N₂ inerte'))],
+      note:'Las tres flechas de salida desglosan una sola mezcla gaseosa. El nitrógeno que acompaña al oxígeno sale sin reaccionar.'};
   }
-  ports(data.inlets,false);
-  ports(data.outlets,true);
-  frame.replaceChildren(plot);
+  if(type==='reactor')return {...data,note:'Las salidas muestran las cantidades de A, B y C que componen la corriente del reactor.'};
+  if(type==='pipe')return {...data,outlets:data.outlets.slice(0,1),inside:'Caída de presión · '+read('Caída de presión'),
+    note:'La fricción reduce la presión. El caudal másico se conserva a lo largo del tramo.'};
+  if(type==='dryer')return {...data,outlets:data.outlets.slice(0,2),inside:'Carga latente · '+read('Carga latente aproximada'),
+    note:'El agua que pierde el sólido pasa al aire. La carga latente indica la energía asociada a esa evaporación.'};
+  if(type==='mixer'&&current===3)return {...data,
+    inlets:data.inlets.map((p,i)=>({...p,detail:p.detail+' · '+values[2*i+1]+' %'})),
+    outlets:[makePort('Solución mezclada',read('Caudal mezclado')+' · '+read('Concentración final'))]};
+  if(type==='exchanger'&&current===10)return {...data,inside:'Intercambio · '+read('Carga térmica estimada'),
+    note:'Cada fluido conserva su caudal. El calor pasa del fluido caliente al frío dentro del equipo.'};
+  if(type==='heater'&&solution.metrics.some(m=>['Potencia térmica','Calor sensible'].includes(m.label)&&m.value<0)){
+    const heat=value('Potencia térmica')||value('Calor sensible');
+    return {...data,inlets:data.inlets.slice(0,1),outlets:[{...data.outlets[0],title:'Fluido enfriado'},energy('Calor extraído',format.format(-heat.value)+' kW')]};
+  }
+  if(type==='pump-pd')return {...data,outlets:[makePort('Fluido · descarga',data.inlets[0].detail)]};
+  if(type==='compressor-multi')return {...data,outlets:[...data.outlets,energy('Calor retirado',read('Calor en interenfriadores'))]};
+  return data;
 }
 
 function renderOverview(values=[],solution=null){
@@ -266,8 +444,12 @@ function renderOverview(values=[],solution=null){
   const data=!solution||solution.balance?null:(solution?.overview??balanceOverview(values,solution));
   box.hidden=!data;
   $('weekly-route').classList.toggle('visually-replaced',!!data);
-  if(!data){$('weekly-balance-equations').replaceChildren();return;}
-  drawOverview(data);
+  if(!data){
+    const frame=$('weekly-streams-layout');
+    frame.replaceChildren();flowViews.delete(frame);
+    $('weekly-balance-equations').replaceChildren();return;
+  }
+  drawOverview(diagramPorts(data,values,solution));
   showEquation($('weekly-balance-equations'),data.eq);
 }
 const howTo = {
@@ -294,78 +476,167 @@ const howTo = {
   chiller: ['Recorre evaporador, compresor, condensador y válvula. Relaciona cada equipo con un tramo en el diagrama p–h.', 'Calcula la capacidad frigorífica, el trabajo de compresión y el COP.']
 };
 
-const topology = {
-  bypass: {
-    nodes: [['Divisor',150,127,108],['Tratamiento',326,127,126],['Mezclador',540,127,120]],
-    links: [['F','M16 153H150',57,138],['D','M204 127V49H600V127',372,37],['T','M258 153H326',278,138],
-      ['M','M452 153H540',487,138],['W','M389 178V257',403,235],['P','M660 153H744',706,138]]
-  },
-  recycle: {
-    nodes: [['Mezclador',120,135,114],['Proceso',307,135,120],['Separador',512,135,120]],
-    links: [['F','M16 160H120',49,146],['T','M234 160H307',252,146],['','M427 160H512',0,0],
-      ['P','M632 160H744',680,146],['R','M572 135V50H177V135',359,38]]
-  },
-  purge: {
-    nodes: [['Mezclador',120,135,114],['Proceso',307,135,120],['Separador',512,135,120]],
-    links: [['F','M16 160H120',49,146],['T','M234 160H307',251,146],['','M427 160H512',0,0],
-      ['P','M632 160H744',678,146],['G','M572 135V52',585,102],['V','M572 52H743',660,38],
-      ['R','M572 52H177V135',345,38]], junction: [572,52]
-  },
-  absorption: {
-    nodes: [['Absorbedor',311,85,138,137]],
-    links: [['L₁','M113 106H311',164,88],['G₂','M113 199H311',164,182],
-      ['G₃','M380 85V37H666',534,23],['L₄','M380 222V264H666',534,250]],
-    inner: [['↓ L',344,139],['G ↑',387,176]]
-  },
-  'crystal-cool': {
-    nodes: [['Cristalizador',273,102,211,92,'Enfriamiento']],
-    links: [['A','M16 144H273',124,128],['M','M484 144H735',597,128],['C','M378 194V266',393,246]]
-  },
-  'crystal-evap': {
-    nodes: [['Cristalizador',273,102,211,92,'Evaporación']],
-    links: [['A','M16 144H273',124,128],['M','M484 144H735',597,128],['C','M378 194V266',393,246],
-      ['E','M378 102V42H642',488,28]]
-  }
-};
-
 function renderBalanceSheet(info) {
-  const frame = $('weekly-balance-graphic');
-  const table = $('weekly-port-table');
+  const frame=$('weekly-network');
+  const table=$('weekly-port-table');
   frame.replaceChildren();
   table.replaceChildren();
-  $('weekly-balance-detail').hidden = !info;
-  $('weekly-route').hidden = !!info;
-  if (!info) return;
-  const diagram = topology[info.topology];
-  const ns = 'http://www.w3.org/2000/svg';
-  const add = (tag, attributes, label, parent = frame) => {
-    const child = document.createElementNS(ns, tag);
-    Object.entries(attributes).forEach(([key,value]) => child.setAttribute(key,value));
-    if (label) child.textContent = label;
-    parent.append(child);
-    return child;
-  };
-  add('title',{},'Diagrama de '+activity.name);
-  const defs = add('defs',{});
-  const marker = add('marker',{id:'balance-arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto'},null,defs);
-  add('path',{d:'M0 0L10 5L0 10Z',fill:'#73c9ec'},null,marker);
-  for (const [key,path,x,y] of diagram.links) {
-    add('path',{d:path,stroke:'#73c9ec','stroke-width':2.5,fill:'none','marker-end':'url(#balance-arrow)'});
-    if (key) add('text',{x,y,class:'port-key'},key);
-  }
-  for (const [title,x,y,w,height=50,subtitle=''] of diagram.nodes) {
-    add('rect',{x,y,width:w,height,rx:8,fill:'#102d3d',stroke:'#53869c','stroke-width':1.5});
-    add('text',{x:x+w/2,y:height===50?y+31:y+29,'text-anchor':'middle'},title);
-    if (subtitle) add('text',{x:x+w/2,y:y+55,'text-anchor':'middle',class:'port-subtitle'},subtitle);
-  }
-  if (diagram.junction) add('circle',{cx:diagram.junction[0],cy:diagram.junction[1],r:5,fill:'#73c9ec'});
-  for(const [label,x,y] of diagram.inner||[])add('text',{x,y,class:'port-subtitle'},label);
-  for (const { key, label, value, unit } of info.streams) {
-    const row = item('tr'), keyCell = item('th',key);
-    keyCell.scope = 'row';
-    row.append(keyCell,item('td',label),item('td',format.format(value)+' '+unit));
+  $('weekly-balance-detail').hidden=!info;
+  $('weekly-route').hidden=!!info;
+  if(!info){flowViews.delete(frame);return;}
+  const streams=new Map(info.streams.map(s=>[s.key,s]));
+  const pretty=s=>format.format(s.value)+' '+s.unit;
+  const bypass=info.topology==='bypass', purge=info.topology==='purge';
+  const network=bypass||purge||info.topology==='recycle';
+  const absorption=info.topology==='absorption', evaporation=info.topology==='crystal-evap';
+  const hint=bypass?'D evita el tratamiento y se une a M en el mezclador. W sale de la planta.':
+    purge?'El rechazo G se divide en retorno R y purga V. Solo P y V salen de la planta.':
+    network?'Todo el rechazo G retorna como R. El caudal T incluye la alimentación fresca y el retorno.':
+    absorption?'El gas asciende y el líquido desciende. El soluto que pierde el gas pasa al líquido.':
+    evaporation?'El solvente sale como vapor E. Los cristales C se separan del licor madre M.':
+    'Al enfriar la solución se forman cristales C. El soluto que queda disuelto sale con el licor madre M.';
+  let currentKey='';
+  let select=()=>{};
+  for(const s of info.streams){
+    const row=item('tr'), head=item('th'),button=item('button',s.key);
+    row.dataset.key=s.key;
+    head.scope='row';
+    button.type='button';
+    button.setAttribute('aria-label','Seguir '+s.label);
+    button.addEventListener('click',()=>select(s.key));
+    head.append(button);
+    row.append(head,item('td',s.label),item('td',pretty(s)));
     table.append(row);
   }
+  fitFlow(frame,compact=>{
+    const W=compact?400:930,H=network?(compact?666:362):(compact?462:340);
+    const {links,block,label,edge,boundary,finish,highlight}=flowBoard(frame,'network',activity.name,W,H);
+    const tone=k=>({V:'exit',W:'exit',R:'return',G:'return',D:'branch'})[k]||'material';
+    const description=k=>[k+' · '+streams.get(k).label,pretty(streams.get(k))].join(' · ')+' — '+hint;
+    select=k=>{
+      currentKey=k;
+      highlight(k);
+      for(const row of table.rows)row.querySelector('button').setAttribute('aria-pressed',String(row.dataset.key===k));
+    };
+    const tag=(k,x,y,w=140,name='',h=64)=>{
+      const s=streams.get(k);
+      block(x,y,w,h,k+(name?' · '+name:''),pretty(s),tone(k),
+        {key:k,action:()=>select(k),tip:description(k),size:15,small:14});
+    };
+    const pipe=(key,d)=>edge(d,tone(key),key);
+    const junction=(cx,cy)=>flowElement(links,'circle',{cx,cy,r:5,fill:'#e6ecff',stroke:'#0a1c28','stroke-width':1});
+    const unit=(x,y,w,h,name,sub='')=>block(x,y,w,h,name,sub,'unit',{size:16});
+    if(network){
+      const first=bypass?'Divisor':'Mezclador',last=bypass?'Mezclador':'Separador';
+      if(!compact){
+        boundary(129,10,654,bypass?250:281);
+        unit(210,200,118,64,first);
+        unit(450,200,140,64,bypass?'Tratamiento':'Proceso');
+        unit(692,200,124,64,last);
+        tag('F',61,200,114,'Entrada');
+        tag('P',862,200,126,'Producto');
+        pipe('F','M118 200H151');
+        pipe('T','M269 200H380');
+        tag('T',324,124,154,'',54);
+        pipe('P','M754 200H799');
+        if(bypass){
+          pipe('D','M210 168V50H692V168');
+          tag('D',450,50,200,'Derivación');
+          pipe('M','M520 200H630');
+          tag('M',575,124,154,'',54);
+          pipe('W','M450 232V279');
+          tag('W',450,311,194,'Soluto retirado');
+        }else{
+          edge('M520 200H630');
+          pipe('G','M692 168V50');
+          tag('G',787,117,156,'Rechazo',58);
+          pipe('R','M692 50H210V168');
+          tag('R',414,50,194,'Retorno');
+          if(purge){
+            pipe('V','M692 50H797');
+            tag('V',860,50,126,'Purga');
+            junction(692,50);
+          }
+          label(455,329,purge?'G = R + V':'G = R',17,'#c4ceff');
+        }
+      }else{
+        boundary(10,99,380,464);
+        tag('F',110,42,172,'Entrada');
+        unit(110,148,154,58,first);
+        unit(110,330,154,58,bypass?'Tratamiento':'Proceso');
+        unit(110,510,154,58,last);
+        tag('P',110,620,172,'Producto');
+        pipe('F','M110 74V119');
+        pipe('T','M110 177V207');
+        tag('T',110,239,168,bypass?'A tratar':'Total');
+        pipe('T','M110 271V301');
+        pipe('P','M110 539V588');
+        if(bypass){
+          pipe('D','M187 148H370V510H187');
+          tag('D',282,211,148,'Desvío');
+          pipe('M','M110 359V388');
+          tag('M',110,420,160,'Tratada');
+          pipe('M','M110 452V481');
+          pipe('W','M187 330H219');
+          tag('W',285,330,132,'Soluto');
+        }else{
+          edge('M110 359V481');
+          pipe('G','M187 510H301');
+          tag('G',213,427,148,'Rechazo');
+          pipe('R','M301 510V362');
+          tag('R',301,330,154,'Retorno');
+          pipe('R','M301 298V148H187');
+          if(purge){
+            pipe('V','M301 510V588');
+            junction(301,510);
+            tag('V',301,620,154,'Purga');
+          }
+        }
+      }
+    }else if(absorption){
+      const x=W/2,y=H/2;
+      if(compact){
+        tag('L₁',100,57,178,'Solvente');
+        tag('G₃',300,57,178,'Gas tratado');
+        tag('G₂',100,405,178,'Gas de entrada');
+        tag('L₄',300,405,178,'Líquido rico');
+        pipe('L₁','M100 89V150');pipe('G₃','M300 150V89');
+        pipe('G₂','M100 373V312');pipe('L₄','M300 312V373');
+      }else{
+        tag('L₁',125,92,208,'Solvente');
+        tag('G₂',125,248,208,'Gas de entrada');
+        tag('G₃',805,92,208,'Gas tratado');
+        tag('L₄',805,248,208,'Líquido rico');
+        pipe('L₁','M229 92H320V130H340');
+        pipe('G₂','M229 248H320V210H340');
+        pipe('G₃','M590 130H610V92H701');
+        pipe('L₄','M590 210H610V248H701');
+      }
+      unit(x,y,250,162,'Absorbedor','Líquido ↓     ·     Gas ↑');
+    }else{
+      if(compact){
+        tag('A',100,57,180,'Alimento');
+        pipe('A','M100 89V170');
+        if(evaporation){tag('E',300,57,180,'Vapor');pipe('E','M300 170V89');}
+        unit(200,231,322,122,'Cristalizador',evaporation?'Evaporación':'Enfriamiento');
+        pipe('C','M100 292V373');pipe('M','M300 292V373');
+        tag('C',100,405,180,'Cristales');tag('M',300,405,180,'Licor madre');
+      }else{
+        tag('A',125,170,202,'Alimentación');
+        pipe('A','M226 170H340');
+        unit(465,170,250,102,'Cristalizador',evaporation?'Evaporación':'Enfriamiento');
+        pipe('M','M590 170H710');tag('M',807,170,194,'Licor madre');
+        if(evaporation){pipe('E','M465 119V48H710');tag('E',807,48,194,'Vapor');}
+        pipe('C','M465 221V292H710');tag('C',807,292,194,'Cristales');
+      }
+    }
+    finish(currentKey,{exit:bypass?'Soluto retirado':'Purga',return:'Rechazo y retorno'});
+    if(!currentKey){
+      const initial=frame.querySelector('.flow-reading');
+      initial.hidden=false;
+      initial.textContent=hint;
+    }else select(currentKey);
+  });
 }
 
 const guideStages = [
@@ -397,7 +668,7 @@ function buildGuideSteps(system) {
     const stages = guideStages.map(([name, kind, detail], index) => {
       const s = system?.stages[index];
       return {
-        name, text: kind + '. ' + detail + ' Usa la salida del bloque anterior como entrada.',
+        name, text: kind + '. ' + detail + ' Usa el caudal que llega a esta operación como base de la merma.',
         formula: s ? quantity(s.inlet, 'kg/h') + ' × (1 − ' + fGuide(s.fraction) + '/100) = ' + quantity(s.outlet, 'kg/h') : '',
         equipment: index
       };
@@ -428,52 +699,90 @@ function guideCard(title, text, kind = 'operation') {
   return card;
 }
 
-function diagramArrow(text = '↓') {
-  const arrow = item('div', text);
-  arrow.className = 'diagram-arrow';
-  return arrow;
-}
-
-function renderBlocks(target, system) {
-  const unit = system?.unit ?? (isQuinoa() ? 'kg/h' : 'kW');
-  target.append(guideCard(isQuinoa() ? 'Alimentación de quinua' : 'Demanda sin integración', quantity(system?.input, unit), 'terminal'), diagramArrow());
-  if (!isQuinoa()) {
-    target.append(guideCard('Red de intercambiadores', 'Comparación de servicios externos entre los dos diseños.'),
-      diagramArrow(), guideCard('Demanda tras integración', quantity(system?.output, unit), 'terminal'),
-      guideCard('Ahorro respecto a la base', quantity(system?.diverted, unit), 'merma'));
-    return;
-  }
-  const boundary = item('div');
-  boundary.className = 'diagram-boundary' + (guideIndex === 0 ? ' is-emphasized' : '');
-  boundary.append(item('h5','Límite del sistema · línea de proceso'));
-  guideStages.forEach(([name, kind, , exit], i) => {
-    const s = system?.stages[i];
-    const row = item('div');
-    row.className = 'diagram-stage' + (guideIndex === i + 1 ? ' current-stage' : '');
-    const block = guideCard(name, kind);
-    block.append(item('small','Hacia la etapa siguiente · ' + quantity(s?.outlet, unit)));
-    row.append(block, guideCard(exit, '→ ' + quantity(s?.exit, unit), 'merma'));
-    if (i > 0) boundary.append(diagramArrow());
-    boundary.append(row);
+function renderBlocks(target,system) {
+  const quinoa=isQuinoa(),unit=quinoa?'kg/h':'kW';
+  fitFlow(target,compact=>{
+    const w=compact?400:724,mid=w/2;
+    const {block,edge,boundary,label,finish,plot}=flowBoard(target,'guide',activity.name,w,quinoa?704:412);
+    const choose=i=>()=>{
+      const keyboard=plot.contains(document.activeElement);
+      showGuideStep(i,true);
+      if(keyboard)target.querySelector('[data-port="step'+i+'"]')?.focus({preventScroll:true});
+    };
+    const step=i=>({key:'step'+i,tip:guideSteps[i].text,action:choose(i)});
+    if(!quinoa){
+      const offset=w/4,base=quantity(system?.input,unit),output=quantity(system?.output,unit);
+      const saved=quantity(system?.diverted,unit);
+      block(mid,45,compact?242:282,68,'Demanda de referencia',base,'energy',step(1));
+      edge('M'+mid+' 79V134','energy','step1');
+      block(mid,175,compact?336:382,82,'Red de intercambiadores','Integración térmica','unit',step(0));
+      edge('M'+mid+' 216V258H'+offset+'V302','energy','step3');
+      edge('M'+mid+' 216V258H'+(w-offset)+'V302','branch','step2');
+      flowElement(plot,'circle',{cx:mid,cy:258,r:4.5,fill:'#d3e9f5'});
+      block(offset,348,compact?186:276,92,'Demanda restante',output,'energy',step(3));
+      block(w-offset,348,compact?186:276,92,'Ahorro',saved,'branch',step(2));
+      finish('step'+guideIndex,{energy:'Servicio externo',branch:'Demanda evitada'});
+      return;
+    }
+    const x=compact?117:210,bw=compact?196:320;
+    const side=compact?322:595,sw=compact?144:238;
+    const main=i=>'M'+x+' '+(i===0?77:191+124*(i-1))+'V'+(i===4?625:109+124*i);
+    boundary(7,89,compact?221:406,519,guideIndex===0);
+    block(x,43,bw,68,'Quinua fresca',quantity(system?.input,unit),'material',step(0));
+    label(side,79,'SALIDAS',13,'#ffc6c2',700);
+    for(const [i,[name,,,exit]] of guideStages.entries()){
+      const stage=system?.stages[i],y=150+i*124;
+      const opts=step(i+1);
+      opts.tip=name+' · '+guideStages[i][2]+(stage?' Se retira el '+fGuide(stage.fraction)+' % del caudal que llega a esta etapa.':'');
+      edge(main(i),'material',opts.key);
+      block(x,y,bw,82,name,quantity(stage?.outlet,unit),'unit',opts);
+      const secondary={...opts,key:'side'+i,tip:exit+' · '+quantity(stage?.exit,unit)};
+      edge('M'+(x+bw/2)+' '+y+'H'+(side-sw/2),'exit',secondary.key);
+      block(side,y,sw,82,exit,quantity(stage?.exit,unit),'exit',{...secondary,size:compact?14:16,small:compact?14:15});
+    }
+    edge(main(4),'material','step5');
+    block(x,659,bw,68,'Producto final',quantity(system?.output,unit),'material',step(5));
+    label(side,650,'Total retirado',15,'#ffb3ae');
+    label(side,675,quantity(system?.diverted,unit),15);
+    finish('step'+guideIndex,{material:'Línea de producto',exit:'Corrientes retiradas'});
+    if(guideIndex>=1&&guideIndex<=4){
+      plot.querySelector('[data-port="side'+(guideIndex-1)+'"]').setAttribute('aria-pressed','true');
+      plot.querySelector('[data-link="side'+(guideIndex-1)+'"]').setAttribute('stroke-width','4.6');
+    }
   });
-  target.append(boundary,diagramArrow(),guideCard('Producto final',quantity(system?.output, unit),'terminal'));
 }
 
 function renderDecision(target) {
-  const quinoa = isQuinoa();
-  const trial = quinoa ? guideFlow.moisture : guideFlow.recovery;
-  const ok = quinoa ? trial <= 12 : trial >= 35;
-  const rule = quinoa ? '¿Humedad medida ≤ 12 %?' : '¿Ahorro previsto ≥ 35 %?';
-  target.append(guideCard('Inicio', quinoa ? 'Lote que sale del secador' : 'Propuesta de red de intercambio térmico', 'terminal'),
-    diagramArrow(), guideCard(quinoa ? 'Inspeccionar humedad' : 'Comparar demanda base e integrada', fGuide(trial) + ' %', 'inspection'),
-    diagramArrow(), guideCard(rule, 'Rombo · punto de decisión', 'decision'));
-  const branches = item('div');
-  branches.className = 'diagram-branches';
-  branches.append(
-    guideCard('Sí · continuar', quinoa ? 'El lote va a molienda.' : 'Evaluar la viabilidad del rediseño.', 'branch ' + (ok ? 'is-emphasized' : '')),
-    guideCard('No · revisar', quinoa ? 'Reajustar secado y volver a medir.' : 'Revisar la red y volver a estimar el ahorro.', 'branch ' + (!ok ? 'is-emphasized' : ''))
-  );
-  target.append(branches,diagramArrow(quinoa ? '↺ La rama de revisión vuelve a inspección.' : '↺ La rama de revisión vuelve a la comparación.'));
+  const quinoa=isQuinoa(),trial=quinoa?guideFlow.moisture:guideFlow.recovery;
+  const ok=quinoa?trial<=12:trial>=35;
+  fitFlow(target,compact=>{
+    const W=compact?400:666,x=W/2,left=compact?91:148,right=compact?282:478;
+    const {nodes,label,edge,block,finish}=flowBoard(target,'choice','Decisión y retorno a inspección',W,478);
+    const initial=quinoa?'Salida del secador':'Diseño de la red térmica';
+    const test=quinoa?'Medir la humedad':'Estimar el ahorro';
+    const question=quinoa?'¿Humedad ≤ 12 %?':'¿Ahorro ≥ 35 %?';
+    block(x,38,compact?262:320,52,initial,'','unit',{round:true});
+    edge('M'+x+' 64V99');
+    block(x,131,compact?226:294,64,test,fGuide(trial)+' %','unit');
+    edge('M'+x+' 163V201');
+    const span=compact?121:151;
+    flowElement(nodes,'polygon',{points:[x+',201',(x+span)+',257',x+',313',(x-span)+',257'].join(' '),
+      fill:'#342919',stroke:'#ffc07a','stroke-width':2});
+    label(x,262,question,15,'#ffe0ac');
+    const yes=quinoa?'Pasar a molienda':'Evaluar viabilidad';
+    const no=quinoa?'Ajustar el secado':'Revisar la red';
+    edge('M'+(x-span)+' 257H'+(left-60)+'V354H'+left+'V391','material','',ok);
+    edge('M'+(x+span)+' 257H'+(right+60)+'V354H'+right+'V391','exit','',!ok);
+    edge('M'+(right+(compact?82:110))+' 427H'+(W-15)+'V131H'+(x+(compact?113:147)),'return','',!ok);
+    label(left,342,'Sí',16,ok?'#72f4d7':'#9db3bd');
+    label(right,342,'No',16,ok?'#9db3bd':'#ffaaa9');
+    block(left,427,compact?164:220,72,yes,'','material',{dim:!ok});
+    block(right,427,compact?164:220,72,no,'','exit',{dim:ok});
+    finish('',{material:'Avance',exit:'Revisión',return:'Nueva medición'});
+    const output=target.querySelector('.flow-reading');
+    output.hidden=false;
+    output.textContent=fGuide(trial)+' % · '+(ok?'Sí. '+yes+'.':'No. '+no+' y '+test.toLowerCase()+' otra vez.');
+  });
 }
 
 function renderAsme(target) {
@@ -499,13 +808,13 @@ function renderGuideDiagram() {
   const help = $('intro-diagram-help');
   if (guideView === 'blocks') {
     help.textContent = isQuinoa()
-      ? 'En los bloques ocurren las operaciones. Las flechas indican hacia dónde fluye el producto y qué mermas cruzan el límite. Sesión 01, pp. 30–33 y 40.'
-      : 'Lee la demanda base, el efecto de integrar la red y la demanda restante. La diferencia entre ambas demandas es el ahorro. Sesión 01, p. 43.';
+      ? 'Selecciona un bloque para seguir la quinua. Cada etapa muestra el caudal que continúa y la flecha lateral indica cuánto se retira.'
+      : 'Selecciona un bloque para comparar la demanda de servicio externo antes y después de integrar la red. El ahorro es la parte de la demanda inicial que se evita.';
     renderBlocks(target,guideResult?.system);
   }
   if (guideView === 'flow') {
     const quinoa = isQuinoa();
-    help.textContent = 'El rombo representa una condición. Mueve el control para ver la rama que se activa. Adaptación didáctica del flujograma de la Sesión 01, p. 38.';
+    help.textContent = 'Mueve el control y sigue la rama activa. El rombo indica la condición para avanzar o volver a medir.';
     $('intro-condition-label').textContent = quinoa ? 'Humedad medida (umbral de práctica: 12 %)' : 'Ahorro previsto (meta de comparación: 35 %)';
     const range = $('intro-range');
     range.min = quinoa ? 6 : 0;
@@ -516,6 +825,7 @@ function renderGuideDiagram() {
     renderDecision(target);
   }
   if (guideView === 'asme') {
+    flowViews.delete(target);target.classList.remove('flow-host','flow-compact');
     help.textContent = 'Ejemplo de pulpa de maracuyá de la Sesión 01, pp. 35–37. Lee la secuencia vertical: círculo para operación, cuadrado con círculo para operación e inspección y triángulo para almacenamiento.';
     renderAsme(target);
   }

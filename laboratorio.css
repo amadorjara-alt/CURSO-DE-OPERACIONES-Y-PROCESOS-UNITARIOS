@@ -46,19 +46,10 @@
 .guide-controls button:disabled{opacity:.48;cursor:default}
 .diagram-header{padding-top:14px;border-top:1px solid #34526a}
 .intro-diagram{max-width:820px;margin:12px auto 0}
-.diagram-boundary{border:2px dashed #476174;border-radius:12px;padding:12px}
-.diagram-stage,.diagram-branches{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
-.diagram-branches{grid-template-columns:1fr 1fr;padding:10px 0}
 .guide-node{display:grid;align-content:center;gap:3px;background:#0b1927;border:1px solid #34526a;border-radius:8px;padding:10px 12px}
 .guide-node strong{color:#e9fbff}
 .guide-node span,.guide-node small{color:#adc5d8}
 .guide-node.terminal{border-color:#4b98ad;background:#102c38}
-.guide-node.merma{border-color:#765437}
-.guide-node.merma strong{color:#ffd1a0}
-.guide-node.decision{border-color:#d1a163;background:#352a24}
-.guide-node.inspection{border-style:dashed}
-.diagram-stage.current-stage .operation,.is-emphasized{outline:2px solid #43d9c7;outline-offset:-2px}
-.diagram-arrow{color:#7decdc;text-align:center;font-weight:700}
 #intro-range{max-width:340px;padding-inline:0;accent-color:#43d9c7}
 .asme-list{list-style:none;margin:12px 0;padding:0}
 .asme-list li{display:flex;gap:10px;align-items:center;border-bottom:1px solid #25394c;padding:7px 0}
@@ -147,10 +138,6 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .case-table th:first-child label{color:#e2eff9}
 .case-table td:last-child input{margin:0;min-width:70px;max-width:120px;padding:7px}
 .scroll-table{overflow-x:auto}
-#weekly-balance-graphic{display:block;width:100%;background:#091521;border-radius:8px;margin-bottom:10px}
-#weekly-balance-graphic text{fill:#e8f5fb;font:700 17px system-ui,sans-serif}
-#weekly-balance-graphic .port-key{fill:#79eee1;font-weight:800}
-#weekly-balance-graphic .port-subtitle{fill:#bdd7e4;font:14px system-ui,sans-serif}
 
 #chart-pressure{max-width:210px}
 .chart-layers{display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;border:1px solid #34526a;border-radius:8px;padding:10px;margin:13px 0}
@@ -192,9 +179,6 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .flow-port span{color:#c1dce8;font-size:12px}
 .process-boundary{display:grid;text-align:center;gap:5px;padding:10px 6px;border:1.5px dashed #82a8b9;border-radius:9px;background:#132d40;font-size:13px;overflow-wrap:anywhere}
 .process-boundary span{font-size:12px;color:#c1dce8}
-.balance-key{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:0;font-size:12px}
-.balance-key span::before{content:'●';color:#54d7eb;margin-right:5px}
-.balance-key span:nth-child(2)::before{color:#f9aa60}
 #weekly-route.visually-replaced{display:none}
 .equation-panel{min-width:0;overflow-x:auto;color:#f5f7fa;background:#101e2b;border:1px solid #30485a;border-radius:8px;padding:10px 12px;margin:8px 0 12px}
 .equation-panel math{font-size:clamp(16px,2vw,22px);margin:9px auto}
@@ -203,10 +187,6 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 #weekly-streams-layout.diagram-scroll,.diagram-scroll{display:block;overflow-x:auto;padding:0}
 .diagram-scroll svg{width:100%;height:auto;min-width:560px;display:block;background:#091824;border:1px solid #32495b;border-radius:10px}
 .diagram-scroll svg text{font-family:system-ui,sans-serif}
-.diagram-caption{fill:#acccdf;font-size:12px;font-weight:700;letter-spacing:.045em}
-.diagram-equipment{fill:#e6fafd;font-size:18px;font-weight:750}
-.diagram-stream{fill:#ebf6fc;font-size:13.5px;font-weight:700}
-.diagram-value{fill:#c2e0e9;font-size:12px}
 
 #weekly-balance-panel .diagram-scroll{max-width:900px;margin-inline:auto}
 #weekly-balance-panel .case-table{max-width:900px;margin-inline:auto}
@@ -307,3 +287,63 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 .visual-figure.is-large .visual-plot svg{min-width:620px;max-width:none}
 @media(min-width:1001px){.visual-body:has(.is-large){grid-template-columns:1fr}.visual-figure.is-large .visual-plot svg{max-width:880px}}
 @media(min-width:521px) and (max-width:1000px){.visual-figure.is-large .visual-plot svg{min-width:880px}}
+
+/* Diagramas de bloques de la guía, el balance y la teoría */
+.flow-host,#weekly-streams-layout.flow-host{
+  display:block;min-width:0;width:100%;max-width:930px;margin:14px auto;
+  border:1px solid #304b61;border-radius:15px;
+  background:radial-gradient(#24425275 .8px,transparent .95px) center / 18px 18px,#091a28;
+  overflow:hidden;padding:0;
+}
+
+.flow-board{display:block;width:100%;height:auto;margin:auto;min-width:0}
+.flow-board text{font-family:Arial,sans-serif;pointer-events:none;user-select:none;font-variant-numeric:tabular-nums}
+.flow-block[role=button],.flow-hit{cursor:pointer}
+.flow-block[role=button]:focus{outline:none}
+.flow-block[role=button]:hover .flow-shell,.flow-block[aria-pressed=true] .flow-shell{
+  stroke-width:3;stroke-opacity:1;filter:brightness(1.34);
+}
+.flow-block[role=button]:focus-visible .flow-shell{stroke:#fff;stroke-width:3;stroke-dasharray:6 3}
+.flow-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 20px;color:#cee2ef;
+  border-top:1px solid #263f52;background:#102534;padding:10px 12px;font-size:.86rem}
+.flow-legend span{display:inline-flex;align-items:center;gap:7px}
+.flow-legend span::before,.flow-legend span::after{content:'';display:block}
+.flow-legend span::before{width:26px;border-top:2px solid var(--flow-color)}
+.flow-legend span::after{width:0;height:0;margin-left:-9px;border:5px solid transparent;border-left:8px solid var(--flow-color);border-right:0}
+.flow-legend span:is([data-tone=energy],[data-tone=branch],[data-tone=return])::before{border-top-style:dashed}
+.flow-reading{padding:12px 16px;border-top:1px solid #263f52;color:#cbe3f1;background:#0c1f2f;
+  line-height:1.45;font-size:.94rem;text-align:left}
+.flow-reading[hidden]{display:none}
+#weekly-port-table button{min-width:42px;min-height:36px;padding:5px 9px;color:#92f2e3;background:#102d3a;
+  border:1px solid #3a687b;font-size:.95rem;font-weight:700}
+#weekly-port-table .flow-selected{background:#163647;color:#f1ffff}
+#weekly-port-table button[aria-pressed=true]{background:#72e3d1;color:#091c28}
+#weekly-port-table td:last-child{font-variant-numeric:tabular-nums}
+#weekly-balance-panel .case-table{max-width:930px}
+#weekly-balance-panel .case-table :is(th,td):last-child{text-align:right}
+.balance-case,#chemistry-theory{container-type:inline-size}
+.balance-map,.mass-flow-graphic{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(38px,.32fr) minmax(0,1.25fr) minmax(38px,.32fr) minmax(0,1fr);
+  gap:0;align-items:center;max-width:880px;margin:20px auto;
+}
+.balance-map>:is(.balance-stream,.balance-system),.mass-box{
+  display:grid;justify-items:center;align-content:center;min-width:0;max-width:none;
+  min-height:90px;width:100%;text-align:center;overflow-wrap:anywhere;
+  color:#d6f7f2;background:#0e3036;border:1px solid #58bfb1;border-radius:10px;
+}
+.balance-map>.balance-system,.mass-box:nth-child(3){
+  min-height:120px;background:#133045;border:2px dashed #80b3cf;color:#f1f9ff;
+}
+.balance-arrow,.mass-arrow{
+  display:flex;align-items:center;justify-content:center;transform:none;
+  font-size:0;height:30px;color:#5be2cd;
+}
+.balance-arrow::before,.mass-arrow::before{content:'';flex:1;border-top:3px solid}
+.balance-arrow::after,.mass-arrow::after{content:'';border:7px solid transparent;border-left:12px solid;border-right:0}
+@container (max-width:640px){
+  .balance-map,.mass-flow-graphic{grid-template-columns:1fr;justify-items:center}
+  .balance-arrow,.mass-arrow{height:39px;width:24px;flex-direction:column}
+  .balance-arrow::before,.mass-arrow::before{border-top:0;border-left:3px solid}
+  .balance-arrow::after,.mass-arrow::after{border:7px solid transparent;border-top:12px solid;border-bottom:0}
+  .balance-map>:is(.balance-system,.balance-stream),.mass-box{min-height:68px}
+}
