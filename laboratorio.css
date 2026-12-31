@@ -347,3 +347,53 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
   .balance-arrow::after,.mass-arrow::after{border:7px solid transparent;border-top:12px solid;border-bottom:0}
   .balance-map>:is(.balance-system,.balance-stream),.mass-box{min-height:68px}
 }
+
+/* Aire exterior en las prácticas de psicrometría */
+.air-lab{scroll-margin-top:1rem;background:linear-gradient(125deg,#11313f,#0f2032 56%);border-color:#30586d}
+.air-head,.air-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:center}
+.air-head h3{margin:4px 0 6px;font-size:clamp(1.08rem,1.8vw,1.36rem);line-height:1.3}
+.air-lab p{margin:0;color:#cfdfeb;line-height:1.5;font-size:.93rem}
+.air-lab .eyebrow{font-size:.72rem;color:#75eadb}
+#air-query{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:10px}
+#air-query label,.air-use legend{font-size:.86rem;color:#c1d6e5}
+#air-query select,#air-fetch{width:100%;margin:5px 0 0;min-width:0;height:44px;font-size:.94rem}
+#air-query select{padding:7px;border-color:#416681}
+.air-lab button:disabled{opacity:.6;cursor:wait}
+#air-status:not(:empty),#air-feedback:not(:empty){margin-top:12px;color:#abe8f1}
+.air-lab [role=status][data-error=true]:not(:empty){color:#ffc99c!important}
+.air-grid{margin-top:16px;align-items:start;padding-top:14px;border-top:1px solid #315369}
+.air-grid>*{min-width:0}
+.air-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:right;font-size:.92rem;font-variant-numeric:tabular-nums}
+.air-table caption{text-align:left;padding:0 0 7px;color:#afc7dc;font-size:.85rem}
+.air-table :is(td,th){border-bottom:1px solid #29485e;padding:8px 6px;overflow-wrap:anywhere}
+.air-table tr>:first-child{width:48%;text-align:left}
+.air-table tbody th{font-weight:500;color:#c9d9e7}
+.air-table thead th{color:#91e8dc}
+.air-table .air-water>*{background:#11373f;color:#a7f3e8;font-weight:700}
+.air-table small{display:block;font-size:.78rem;color:#a8c3d7}
+.air-use{padding:16px;background:#0a1c2b;border:1px solid #355469;border-radius:11px}
+.air-use #air-summary{font-weight:600;color:#9fece2}
+.air-use fieldset{display:flex;flex-wrap:wrap;gap:8px 16px;min-width:0;padding:0;margin:16px 0 10px;border:0}
+.air-use legend{padding:0;margin-bottom:5px}
+.air-use label{display:flex;gap:7px;align-items:center;cursor:pointer;min-height:36px;font-size:.95rem}
+.air-use input[type=radio]{width:17px;height:17px;margin:0;accent-color:#55e2cc}
+.air-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.air-actions button{flex:1 1 auto;min-height:42px}
+.air-lab .air-credit{color:#acc4d7;font-size:.81rem;margin-top:13px}
+.air-credit a,.air-back{text-decoration:underline;text-underline-offset:3px}
+.air-notice{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;border-left:3px solid #55ddcb;background:#102e39;padding:10px 12px;margin:12px 0;font-size:.88rem;color:#d6eef5}
+.air-notice a{font-weight:600}
+#air-origin,#air-chart-note,#weekly-chart-title,#weekly-fields{scroll-margin-top:1.25rem}
+.welcome a[href="#aire-local"]{margin-top:8px}
+@media(max-width:1000px){.air-head,.air-grid{grid-template-columns:minmax(0,1fr);gap:15px}}
+@media(max-width:540px){
+  .air-lab{padding:14px}
+  #air-query{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #air-fetch{grid-column:1/-1}
+  .air-table{font-size:.84rem}
+  .air-table :is(td,th){padding:7px 3px}
+  .air-table tr>:first-child{width:44%}
+  .air-use{padding:12px}
+}
+
+.air-back{background:transparent;color:#91e8dc;border:0;padding:0}

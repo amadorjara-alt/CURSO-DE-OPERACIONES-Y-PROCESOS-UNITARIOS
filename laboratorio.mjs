@@ -1,7 +1,7 @@
 import { renderChemistry } from './src/quimica-teoria.mjs?v=20261209-5';
 import { byId as $, format } from './src/dom.mjs?v=20261206-5';
 import { scenarios as lessons, weeklyTheory, theoryExamples } from './src/simuladores.mjs?v=20261206-9';
-import { r134aSaturation, classifyR134a } from './src/calculos.mjs?v=20261206-5';
+import { r134aSaturation, classifyR134a, humidity, moistAirState } from './src/calculos.mjs?v=20261206-5';
 import { clearChart, readAirPoint, setChartCase } from './src/cartas.mjs?v=taller-4';
 import { ampliacion } from './src/teoria-ampliada.mjs?v=20261208-2';
 import { descripcionEquipo, descripcionParte, equipmentFor } from './src/equipos-teoria.mjs?v=taller-4';
@@ -883,7 +883,236 @@ $('intro-range').addEventListener('input', e => {
   renderGuideDiagram();
 });
 
+// El navegador solo consulta las dos ciudades elegidas cuando se pulsa Comparar.
+const airPlaces=[
+  ['Lima',-12.0464,-77.0428],['Arequipa',-16.3989,-71.535],
+  ['Cajamarca',-7.1638,-78.5003],['Callao',-12.0566,-77.1181],
+  ['Chiclayo',-6.7714,-79.8409],['Ica',-14.0678,-75.7286],
+  ['Iquitos',-3.7491,-73.2538],['Piura',-5.1945,-80.6328],
+  ['Pucallpa',-8.3791,-74.5539],['Tacna',-18.0146,-70.2536],
+  ['Trujillo',-8.1116,-79.0287]
+];
+const airSelects=[$('air-city-a'),$('air-city-b')];
+const airRadios=[...$('air-data').querySelectorAll('input[name="air-pick"]')];
+const airFormat=new Intl.NumberFormat('es-PE',{maximumFractionDigits:2});
+const airTime=new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'});
+const airCases=new Map();
+let airRequest=null,airReadings=[],airChartSource=null;
+function airMessage(id,msg='',error=false){
+  const text=$(id);
+  text.textContent=msg;
+  text.dataset.error=String(error);
+}
+function airClear(){
+  airRequest?.abort();
+  airRequest=null;
+  $('air-fetch').disabled=false;
+  $('air-fetch').textContent='Comparar';
+  $('air-query').setAttribute('aria-busy','false');
+  $('air-data').hidden=true;
+  airReadings=[];
+  airMessage('air-status');
+  airMessage('air-feedback');
+}
+airSelects.forEach((select,i)=>{
+  select.replaceChildren(...airPlaces.map(([city],n)=>new Option(city,n)));
+  select.selectedIndex=i;
+  select.addEventListener('change',airClear);
+});
+function airReading(row,place,i){
+  const u=row?.current_units,c=row?.current;
+  if(!c||u?.temperature_2m!=='°C'||u.relative_humidity_2m!=='%'||u.surface_pressure!=='hPa'||
+     u.time!=='iso8601'||row.utc_offset_seconds!==-18000||(row.location_id??0)!==i||
+     ![c.temperature_2m,c.relative_humidity_2m,c.surface_pressure].every(Number.isFinite)||
+     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(c.time)){
+    throw Error('Open-Meteo devolvió una lectura incompleta. Vuelve a consultar en unos minutos.');
+  }
+  const t=c.temperature_2m,rh=c.relative_humidity_2m,p=Number((c.surface_pressure/10).toFixed(4));
+  const stamp=Date.parse(c.time+'-05:00');
+  if(!Number.isFinite(stamp)||stamp>Date.now()+30*60000||Date.now()-stamp>2*3600000)
+    throw Error('La fecha del modelo está fuera del intervalo actual. Revisa el reloj del equipo o vuelve a consultar más tarde.');
+  if(t<0||t>60||rh<0||rh>100||p<70||p>110)
+    throw Error(place[0]+' está fuera del intervalo de la carta (0 a 60 °C, 0 a 100 % y 70 a 110 kPa). Elige otra ciudad.');
+  const w=humidity(t,rh,p), state=moistAirState(t,w/1000,p);
+  return {city:place[0],stamp,t,rh,p,w,h:state.h,dew:state.dew};
+}
+function airCompare(){
+  const [a,b]=airReadings;
+  $('air-date').textContent=airTime.format(a.stamp)+' · Hora del Perú';
+  for(const [i,key] of ['a','b'].entries()){
+    $('air-name-'+key).textContent=$('air-col-'+key).textContent=airReadings[i].city;
+  }
+  const properties=[
+    ['Bulbo seco','°C','t'],['Humedad relativa','%','rh'],['Presión local','kPa','p'],
+    ['Razón de humedad (ω)','g de vapor/kg de aire seco','w'],
+    ['Entalpía (h)','kJ/kg de aire seco','h'],['Punto de rocío','°C','dew']
+  ];
+  $('air-rows').replaceChildren(...properties.map(([name,unit,key])=>{
+    const tr=item('tr'),head=item('th',name);
+    head.scope='row';
+    if(key==='w')tr.className='air-water';
+    head.append(item('small',unit));
+    tr.append(head,...airReadings.map(r=>item('td',r[key]===null?'—':airFormat.format(r[key]))));
+    return tr;
+  }));
+  const [wet,dry]=a.w>b.w?[a,b]:[b,a];
+  const difference=wet.w-dry.w;
+  $('air-summary').textContent=difference<.01
+    ?'Los dos estados difieren en menos de 0,01 g de vapor por kg de aire seco.'
+    :'Por cada kg de aire seco, el aire de '+wet.city+' contiene '+airFormat.format(difference)+
+      ' g más de vapor que el de '+dry.city+'. '+(wet.rh<dry.rh
+        ?'Aquí la ciudad con menor humedad relativa contiene más vapor. También influyen la temperatura y la presión.'
+        :'Compara la razón de humedad para conocer la masa de vapor que ingresa al equipo.');
+  airRadios[0].checked=true;
+  $('air-data').hidden=false;
+  airOptions();
+}
+$('air-query').addEventListener('submit',async e=>{
+  e.preventDefault();
+  airClear();
+  const places=airSelects.map(select=>airPlaces[select.selectedIndex]);
+  if(places[0]===places[1]){
+    airMessage('air-status','Selecciona dos ciudades distintas para comparar sus condiciones.',true);
+    return;
+  }
+  const url=new URL('https://api.open-meteo.com/v1/forecast');
+  url.search=new URLSearchParams({latitude:places.map(place=>place[1]).join(','),
+    longitude:places.map(place=>place[2]).join(','),
+    current:'temperature_2m,relative_humidity_2m,surface_pressure',timezone:'America/Lima',forecast_days:1});
+  const controller=new AbortController();
+  airRequest=controller;
+  const timeout=setTimeout(()=>controller.abort(),10000);
+  $('air-query').setAttribute('aria-busy','true');
+  $('air-fetch').disabled=true;
+  $('air-fetch').textContent='Consultando…';
+  airMessage('air-status','Consultando el aire exterior de '+places.map(p=>p[0]).join(' y ')+'…');
+  try{
+    const res=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    if(!res.ok)throw Error(res.status===429?'Se alcanzó el límite de consultas. Prueba de nuevo en unos minutos.':'El servicio meteorológico no está disponible en este momento.');
+    const rows=await res.json();
+    if(airRequest!==controller)return;
+    if(!Array.isArray(rows)||rows.length!==2||rows[0]?.current?.time!==rows[1]?.current?.time)
+      throw Error('Las lecturas no corresponden al mismo momento. Vuelve a consultar.');
+    airReadings=rows.map((r,i)=>airReading(r,places[i],i));
+    airCompare();
+    airMessage('air-status');
+  }catch(err){
+    if(airRequest!==controller)return;
+    const msg=controller.signal.aborted?'La consulta tardó demasiado.':err.name==='Error'?err.message:'No se pudo conectar con Open-Meteo.';
+    airMessage('air-status',msg+' Puedes seguir con los datos manuales.',true);
+  }finally{
+    clearTimeout(timeout);
+    if(airRequest===controller){
+      airRequest=null;
+      $('air-query').setAttribute('aria-busy','false');
+      $('air-fetch').disabled=false;
+      $('air-fetch').textContent='Comparar';
+    }
+  }
+});
+const airSelection=()=>airReadings[airRadios[1].checked?1:0];
+function airOptions(){
+  airMessage('air-feedback');
+  if(activity.chart!=='air'||!airReadings.length)return;
+  const r=airSelection();
+  const notes={
+    humidifier:'Se usarán el bulbo seco, la humedad relativa y la presión local.',
+    heater:'Cambiarán el estado de entrada y la presión. Se conservan el caudal y la temperatura de salida.',
+    mixer:'El aire exterior será la corriente A. La presión de la ciudad se aplicará a ambas corrientes. Se conservan los caudales y el bulbo seco y la humedad relativa de B.',
+    dryer:'Se supone un precalentamiento sin añadir agua. Se aplican la presión local y la razón de humedad exterior. Las temperaturas del secador se conservan.',
+    exchanger:'Se usarán el aire exterior y su presión a la entrada del serpentín. El caudal y la temperatura final se mantienen.'
+  };
+  $('air-method').textContent=notes[activity.type];
+  $('air-plot').setAttribute('aria-label','Ver '+r.city+' en la carta');
+  $('air-use').setAttribute('aria-label','Aplicar el aire de '+r.city+' al ejercicio');
+}
+airRadios.forEach(r=>r.addEventListener('change',airOptions));
+function airFocus(id){
+  const el=$(id);
+  el.tabIndex=-1;
+  el.focus({preventScroll:true});
+  el.scrollIntoView({block:'start'});
+}
+function airNotice(id,r,text){
+  const el=$(id),back=item('button','Volver a la comparación');
+  back.type='button';
+  back.className='air-back';
+  back.addEventListener('click',()=>airFocus('aire-local'));
+  const credit=item('a','Open-Meteo');
+  credit.href='https://open-meteo.com/';
+  credit.target='_blank';
+  credit.rel='noopener noreferrer';
+  el.replaceChildren(item('span',text+' · '+r.city+' · '+airTime.format(r.stamp)),credit,back);
+  el.hidden=false;
+}
+function activeReading(){
+  const r=airSelection();
+  if(!r||activity.chart!=='air')return null;
+  if(Date.now()-r.stamp>2*3600000){
+    airMessage('air-feedback','Actualiza las lecturas antes de aplicarlas. Pulsa Comparar.',true);
+    return null;
+  }
+  return r;
+}
+$('air-plot').addEventListener('click',()=>{
+  const r=activeReading();
+  if(!r)return;
+  // Una sola presión por carta. La consulta no altera los datos del ejercicio.
+  $('chart-x').value=r.t;
+  $('chart-y').value=r.rh;
+  $('chart-pressure').value=r.p;
+  $('chart-pressure').dispatchEvent(new Event('input'));
+  airChartSource=r;
+  airNotice('air-chart-note',r,'Lectura independiente del ejercicio');
+  airFocus('air-chart-note');
+});
+for(const id of ['chart-x','chart-y','chart-pressure','weekly-graph']){
+  $(id).addEventListener(id==='weekly-graph'?'click':'input',()=>{airChartSource=null;$('air-chart-note').hidden=true;});
+}
+function airApply(r){
+  const {t,rh,p,w}=r;
+  // Validar el conjunto completo antes de cambiar una sola celda del alumno.
+  const changes={
+    humidifier:[[0,t],[1,rh],[2,p]],
+    heater:[[1,t],[2,rh],[4,p]],
+    mixer:[[1,t],[2,rh],[6,p]],
+    dryer:[[1,Number(w.toFixed(6))],[6,p]],
+    exchanger:[[1,t],[2,rh],[4,p]]
+  }[activity.type];
+  const values=inputs.map(input=>input.valueAsNumber);
+  for(const [i,v] of changes)values[i]=v;
+  const invalid=activity.inputs.findIndex(({min,max},i)=>!Number.isFinite(values[i])||values[i]<min||values[i]>max);
+  if(invalid>=0)throw Error('El valor de «'+activity.inputs[invalid].label+'» está fuera de rango.');
+  if(activity.type==='dryer'){
+    if(values[4]<t)throw Error('Para precalentar el aire, fija una temperatura de entrada de al menos '+airFormat.format(t)+' °C.');
+    if(values[2]<values[1])throw Error('El aire de '+r.city+' ya contiene '+airFormat.format(w)+' g/kg. Eleva la humedad de salida por encima de ese valor o elige otra ciudad.');
+  }
+  const check=activity.solve(values);
+  if(check.metrics.some(m=>!Number.isFinite(m.value)))throw Error('Revisa las variables del ejercicio.');
+  for(const [i,v] of changes)inputs[i].value=v;
+  airCases.set(activity,{r,changes});
+  calculate();
+  if(!$('air-origin').hidden)airFocus('air-origin');
+}
+$('air-use').addEventListener('click',()=>{
+  const r=activeReading();
+  if(!r)return;
+  airMessage('air-feedback');
+  try{airApply(r);}
+  catch(err){airMessage('air-feedback',err.message+' Se conservaron los datos del ejercicio.',true);}
+});
+function airProvenance(keepChart){
+  if(!keepChart){airChartSource=null;$('air-chart-note').hidden=true;}
+  const imported=airCases.get(activity);
+  if(imported?.changes.some(([i,v])=>inputs[i].valueAsNumber!==v))airCases.delete(activity);
+  if(!airCases.has(activity))$('air-origin').hidden=true;
+  else airNotice('air-origin',imported.r,activity.type==='dryer'?'Humedad y presión de entrada':'Aire de entrada');
+}
+
 function setSessionCharts(kind) {
+  $('aire-local').hidden=kind!=='air';
+  if(kind!=='air'&&airRequest)airClear();
+  airOptions();
   $('cartas-ingenieria').hidden = !kind;
   $('chart-enthalpy-note').hidden = kind !== 'air';
   $('chart-humidity-note').hidden = kind !== 'air';
@@ -1011,6 +1240,7 @@ cycleFrame.addEventListener('click',e=>probeCoordinates?.(e.clientX,e.clientY));
 
 const boundsFormat=new Intl.NumberFormat('es-PE',{maximumFractionDigits:9});
 function calculate({keepChart=false}={}) {
+  airProvenance(keepChart);
   inputs.forEach(input=>input.removeAttribute('aria-invalid'));
   const values = inputs.map(input => input.valueAsNumber);
   for (const [i, value] of values.entries()) {
@@ -1097,6 +1327,7 @@ $('chart-apply').addEventListener('click', () => {
   if (activity.type !== 'humidifier') return;
   const chartValues=readAirPoint();
   if(!chartValues)return;
+  if(airChartSource){airApply(airChartSource);return;}
   inputs.forEach((input,i) => { input.value=chartValues[i]; });
   calculate();
 });
@@ -1247,6 +1478,7 @@ $('s10-select').addEventListener('change', () => {
 });
 $('weekly-reset').addEventListener('click', () => {
   saved.delete(current+':'+mode);
+  airCases.delete(activity);
   plant?.resetPlant();
   activate(current);
 });
@@ -1254,10 +1486,19 @@ $('weekly-fields').addEventListener('submit', event => event.preventDefault());
 $('weekly-compare').addEventListener('change', ()=>calculate({keepChart:true}));
 
 function fromHash() {
+  if(location.hash==='#aire-local')return 2;
   const match = location.hash.match(/^#semana-(\d+)$/);
   return match && lessons[Number(match[1])-1] ? Number(match[1])-1 : null;
 }
+function openAirLab(){
+  selectPage('course');
+  selectLessonView('practice');
+  caseChoices.set(2,0);
+  activate(2);
+  requestAnimationFrame(()=>airFocus('aire-local'));
+}
 addEventListener('hashchange', () => {
+  if(location.hash==='#aire-local'){openAirLab();return;}
   const index = fromHash();
   if (index !== null) { selectPage('course'); activate(index); }
   else if (location.hash === '#inicio' || !location.hash) selectPage('home');
@@ -1270,8 +1511,9 @@ addEventListener('hashchange', () => {
 $('count').textContent = available.length;
 selectLessonView(location.hash==='#weekly-exercises'?'practice':'theory');
 selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash) ? 'course' : location.hash === '#referencias' || location.hash.startsWith('#ref-') ? 'references' : 'home');
-activate(fromHash() ?? 0);
-if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
+if(location.hash!=='#aire-local')activate(fromHash() ?? 0);
+if(location.hash==='#aire-local')openAirLab();
+else if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
 
 import('./src/maquetas.mjs?v=taller-4').then(module => {
   plant = module;

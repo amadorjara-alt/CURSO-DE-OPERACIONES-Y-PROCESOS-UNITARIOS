@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Laboratorio virtual de operaciones y procesos unitarios: teoría, balances y simuladores interactivos."><title>OPU Lab | Laboratorio virtual</title><link rel="stylesheet" href="./styles.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./laboratorio.mjs?v=bloques-6"></script><link rel="stylesheet" href="./laboratorio.css?v=bloques-6"></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Laboratorio virtual de operaciones y procesos unitarios: teoría, balances y simuladores interactivos."><title>OPU Lab | Laboratorio virtual</title><link rel="stylesheet" href="./styles.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./laboratorio.mjs?v=aire-7"></script><link rel="stylesheet" href="./laboratorio.css?v=aire-7"></head>
 <body><header><a class="brand" href="#inicio"><span class="brand-mark"><img src="./assets/logo-upch-final.png" alt="Universidad Peruana Cayetano Heredia" width="643" height="276" decoding="async"></span><span>OPU<span class="accent">LAB</span><small>INGENIERÍA DE PROCESOS</small></span></a><nav aria-label="Navegación principal"><a href="#inicio" data-page-link="home">Inicio</a><a href="#curso" data-page-link="course">Curso de Operaciones y Procesos Unitarios</a><a href="#referencias" data-page-link="references">Bibliografía</a></nav></header>
 <main id="inicio"><section class="hero"><div><p class="eyebrow">INGENIERÍA INDUSTRIAL · LABORATORIO VIRTUAL</p><h1>Comprende los procesos.<br><em>Experimenta con la ingeniería.</em></h1><p>Explora balances, transporte de fluidos, transferencia de calor y operaciones de separación mediante modelos interactivos, ecuaciones y casos de aplicación.</p><a class="primary" href="#modulos">Explorar módulos ↓</a> <a class="secondary" href="#semanas">Abrir laboratorio 3D ↓</a></div><div class="hero-art" aria-hidden="true"><svg viewBox="0 0 400 240"><defs><linearGradient id="g"><stop stop-color="#34d5c6"/><stop offset="1" stop-color="#6294ff"/></linearGradient></defs><g stroke="url(#g)" stroke-width="5" fill="none"><path d="M35 105H105V65H200V145H290V105H365"/><rect x="24" y="72" width="45" height="65" rx="10"/><rect x="110" y="35" width="82" height="65" rx="14"/><circle cx="250" cy="145" r="27"/><rect x="312" y="70" width="57" height="70" rx="12"/><path d="M122 52h58m-58 15h58m-58 15h58M239 133l22 24m0-24l-22 24"/></g><g fill="#a7f5ed" font-size="12" font-family="system-ui" text-anchor="middle"><text x="47" y="160">ENTRADA</text><text x="151" y="25">PROCESO</text><text x="250" y="188">CONTROL</text><text x="340" y="160">SALIDA</text></g><circle r="6" fill="#fff"><animateMotion dur="5s" repeatCount="indefinite" path="M35 105H105V65H200V145H290V105H365"/></circle></svg></div></section>
 <section class="stats"><div><b id="count">—</b><span>Módulos interactivos</span></div><div><b>SI</b><span>Unidades coherentes</span></div><div><b>3D</b><span>Equipos 3D</span></div><div><b>Δ</b><span>Resultados paso a paso</span></div></section>
-<section class="welcome panel"><p class="eyebrow">BIENVENIDA</p><h2>Aprende, practica y explora</h2><p>Bienvenido a OPU Lab. Este espacio reúne conceptos del curso, ejercicios y equipos interactivos para comprender cómo se transforman y transportan los materiales en la industria.</p><a class="primary" href="#curso">Entrar al curso →</a></section>
+<section class="welcome panel"><p class="eyebrow">BIENVENIDA</p><h2>Aprende, practica y explora</h2><p>Bienvenido a OPU Lab. Este espacio reúne conceptos del curso, ejercicios y equipos interactivos para comprender cómo se transforman y transportan los materiales en la industria.</p><a class="primary" href="#curso">Entrar al curso →</a> <a class="secondary" href="#aire-local">Comparar el aire de dos ciudades</a></section>
 <div id="curso"></div><div id="modulos"></div>
 <section id="semanas" class="lab">
   <p class="eyebrow">OPERACIONES Y PROCESOS UNITARIOS</p>
@@ -44,6 +44,45 @@
       <p id="lesson-case-count" class="muted"></p><p id="weekly-brief" hidden></p><p class="muted" id="weekly-note"></p></div>
       <div id="s10-case" hidden><label for="s10-select">Elige un ejercicio</label><select id="s10-select"></select></div>
     </section>
+    <section id="aire-local" class="panel air-lab" aria-labelledby="air-title" hidden>
+      <div class="air-head">
+        <div>
+          <p class="eyebrow">PSICROMETRÍA · PERÚ</p>
+          <h3 id="air-title">¿Qué aire contiene más vapor de agua?</h3>
+          <p>Compara dos ciudades por kilogramo de aire seco. Puedes llevar una lectura a la carta o usarla como entrada del ejercicio.</p>
+        </div>
+        <form id="air-query">
+          <label>Ciudad A<select id="air-city-a"></select></label>
+          <label>Ciudad B<select id="air-city-b"></select></label>
+          <button class="primary" id="air-fetch" type="submit">Comparar</button>
+        </form>
+      </div>
+      <p id="air-status" role="status"></p>
+      <div id="air-data" hidden>
+        <div class="air-grid">
+          <table class="air-table">
+            <caption id="air-date"></caption>
+            <thead><tr><th scope="col">Propiedad</th><th scope="col" id="air-col-a"></th><th scope="col" id="air-col-b"></th></tr></thead>
+            <tbody id="air-rows"></tbody>
+          </table>
+          <div class="air-use">
+            <p id="air-summary"></p>
+            <fieldset>
+              <legend>Elige el aire de entrada</legend>
+              <label><input type="radio" value="0" checked name="air-pick"><span id="air-name-a"></span></label>
+              <label><input type="radio" value="1" name="air-pick"><span id="air-name-b"></span></label>
+            </fieldset>
+            <p id="air-method"></p>
+            <div class="air-actions">
+              <button type="button" id="air-plot">Ver en la carta</button>
+              <button type="button" id="air-use" class="primary">Aplicar al ejercicio</button>
+            </div>
+            <p id="air-feedback" role="status"></p>
+          </div>
+        </div>
+      </div>
+      <p class="air-credit">Estimaciones del modelo de <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. OPU Lab convierte la presión local a kPa y calcula las propiedades del aire.</p>
+    </section>
     <section id="intro-guide" class="panel" aria-labelledby="intro-title" hidden>
       <div class="sectionhead"><h3 id="intro-title">Semana 1 · guía paso a paso</h3><span id="intro-progress" class="muted"></span></div>
       <ol id="intro-steps" class="guide-steps" aria-label="Pasos de la práctica"></ol>
@@ -80,6 +119,7 @@
       </div>
       <div class="panel">
         <div class="sectionhead"><h3>Variables y resultados</h3><button id="weekly-reset">Restablecer</button></div>
+        <div id="air-origin" class="air-notice" hidden></div>
         <form id="weekly-fields"><div class="scroll-table"><table class="case-table">
           <caption>Datos del ejercicio · editables</caption>
           <thead><tr><th scope="col">Variable</th><th scope="col">Unidad</th><th scope="col">Valor</th></tr></thead>
@@ -124,7 +164,9 @@
     </div>
   </div>
   <div class="panel" id="cartas-ingenieria" hidden>
-    <h3 id="weekly-chart-title">Carta de ingeniería</h3><p id="chart-enthalpy-note" class="formula" hidden>Entalpía del aire húmedo: h = 1,006T + ω(2501 + 1,86T). T en °C y ω en kg de vapor por kg de aire seco. La línea dorada sigue la entalpía del punto de lectura.</p>
+    <h3 id="weekly-chart-title">Carta de ingeniería</h3>
+    <div id="air-chart-note" class="air-notice" hidden></div>
+    <p id="chart-enthalpy-note" class="formula" hidden>Entalpía del aire húmedo: h = 1,006T + ω(2501 + 1,86T). T en °C y ω en kg de vapor por kg de aire seco. La línea dorada sigue la entalpía del punto de lectura.</p>
     
     <div class="work"><label><span id="chart-label-x"></span><input id="chart-x" type="number" step="any"></label>
     <label><span id="chart-label-y"></span><input id="chart-y" type="number" step="any"></label></div>
