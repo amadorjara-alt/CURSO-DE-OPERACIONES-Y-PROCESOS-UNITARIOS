@@ -883,6 +883,173 @@ $('intro-range').addEventListener('input', e => {
   renderGuideDiagram();
 });
 
+// Solo se consultan sustancias con identidad y fórmula conocidas en el temario.
+const molSubstances={
+  H2O:['Agua','7732-18-5','Al pasar de líquido a vapor cambia la entalpía del agua. Su masa molar permanece constante.'],
+  CH4:['Metano','74-82-8','En la combustión completa, cada mol de metano consumido forma un mol de CO₂ y dos de agua.'],
+  CO2:['Dióxido de carbono','124-38-9','El CO₂ incorpora oxígeno procedente del aire. Su masa puede superar la del combustible que aportó el carbono.'],
+  O2:['Oxígeno','7782-44-7','El oxígeno del aire es diatómico. Un mol de O₂ contiene dos moles de átomos de oxígeno.'],
+  N2:['Nitrógeno','7727-37-9','En el modelo de combustión del curso, el N₂ entra con el aire y sale con los gases sin reaccionar.'],
+  C2H6O:['Etanol','64-17-5','En una mezcla de agua y etanol, cantidades iguales en moles corresponden a masas distintas. Esta diferencia importa al pasar de fracciones molares a másicas.'],
+  NaCl:['Cloruro de sodio','7647-14-5','Al evaporar agua de una salmuera, el cloruro de sodio queda en la solución o en los cristales. La conversión usa la masa de la sal seca.'],
+  H2:['Hidrógeno','1333-74-0','La relación entre hidrógeno y oxígeno para formar agua se expresa en moles. La proporción en masa depende de las dos masas molares.'],
+  H2SO4:['Ácido sulfúrico','7664-93-9','La masa molar corresponde al H₂SO₄ puro. En una solución, primero identifica la masa del ácido mediante su fracción másica.'],
+  'Al2(SO4)3':['Sulfato de aluminio anhidro','10043-01-3','La fórmula corresponde a la sal anhidra. Una sal hidratada incorpora agua de cristalización y tiene otra masa molar.'],
+  CaCO3:['Carbonato de calcio','471-34-1','La descomposición de un mol de CaCO₃ produce un mol de CaO y uno de CO₂. Compara las tres masas molares para comprobar la conservación de masa.'],
+  CaO:['Óxido de calcio','1305-78-8','En la calcinación, el CaO queda como sólido mientras el CO₂ abandona el equipo como gas. Ambas salidas cuentan en el balance.'],
+  NaOH:['Hidróxido de sodio','1310-73-2','Para contabilizar una corriente de soda cáustica, separa la masa de NaOH de la masa de agua antes de convertirla a moles.'],
+  C2H2F4:['R134a','811-97-2','El refrigerante circula por el ciclo y cambia de fase. La misma masa molar permite expresar el caudal de refrigerante en cantidad de sustancia por unidad de tiempo.']
+};
+const gasKeys=['CH4','O2','N2','CO2','H2O'];
+const molTopics={
+  1:['H2O','H2','O2','CaCO3','CaO','CO2','C2H6O','NaOH','H2SO4'],
+  2:gasKeys,3:['H2O','N2','O2'],4:['NaCl','H2O','C2H6O','NaOH','Al2(SO4)3'],
+  5:[...gasKeys,'H2','CaCO3','CaO','NaOH','H2SO4','Al2(SO4)3'],
+  6:['H2O','CaCO3','CaO','CO2','CH4','O2'],7:['NaCl','H2O','C2H6O'],
+  12:['H2O','N2','O2'],13:['C2H6O','H2O','NaCl','CO2','Al2(SO4)3'],14:['C2H2F4','H2O']
+};
+const molDisplay=k=>k.replace(/\d/g,n=>'₀₁₂₃₄₅₆₇₈₉'[Number(n)]);
+const molNumber=new Intl.NumberFormat('es-PE',{maximumSignificantDigits:7});
+const molFormat=x=>Math.abs(x)>1e8||(x!==0&&Math.abs(x)<1e-5)?x.toExponential(5):molNumber.format(x);
+const molCache=new Map();
+let molLast=0;
+function molFetch(key){
+  if(molCache.has(key))return molCache.get(key);
+  const [,cas]=molSubstances[key];
+  const task=(async()=>{
+    const start=Math.max(Date.now(),molLast+550);
+    molLast=start;
+    if(start>Date.now())await new Promise(resolve=>setTimeout(resolve,start-Date.now()));
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8500);
+    try{
+      const res=await fetch('https://chempirical.com/api/molecules/'+cas,
+        {signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!res.ok)throw Error('Servicio no disponible.');
+      const data=await res.json(),mass=data.properties?.molar_mass_g_per_mol;
+      if(data.cas!==cas||data.formula!==key||!Number.isFinite(mass)||mass<=0||mass>1000)
+        throw Error('La respuesta no coincide con la sustancia.');
+      return mass;
+    }finally{clearTimeout(timeout);}
+  })().catch(error=>{molCache.delete(key);throw error;});
+  molCache.set(key,task);
+  return task;
+}
+function molLink(key){
+  const [name,cas]=molSubstances[key],link=item('a',name);
+  link.href='https://chempirical.com/api/molecules/'+cas;
+  link.target='_blank';link.rel='noopener noreferrer';
+  return link;
+}
+let molVersion=0,molMass=null;
+function molReset(){
+  molVersion++;
+  molMass=null;
+  $('mol-result').hidden=true;
+  $('mol-get').disabled=false;
+  $('mol-get').textContent='Consultar masa molar';
+  labMessage('mol-status');
+  const key=$('mol-species').value;
+  $('mol-context').textContent=key?molSubstances[key][2]:'';
+  $('mol-link').href=key?molLink(key).href:'https://chempirical.com/api/';
+}
+function molUpdate(week){
+  const keys=molTopics[week]||[];
+  $('mol-lab').hidden=!keys.length;
+  if($('mol-lab').dataset.week===String(week))return;
+  $('mol-lab').dataset.week=String(week);
+  $('mol-species').replaceChildren(...keys.map(k=>new Option(molSubstances[k][0]+' · '+molDisplay(k),k)));
+  molReset();
+}
+function molConvert(){
+  if(!molMass)return;
+  const x=$('mol-input').valueAsNumber,u=$('mol-unit').value,m=molMass;
+  const [amount,symbol,rule]=({
+    mol:[x*m,'g','Multiplica los moles por la masa molar en g/mol.'],
+    g:[x/m,'mol','Divide los gramos entre la masa molar en g/mol.'],
+    kmol:[x*m,'kg','La masa molar tiene el mismo valor numérico en kg/kmol y en g/mol.'],
+    kg:[x/m,'kmol','Divide los kilogramos entre la masa molar en kg/kmol.'],
+    'mol/s':[x*m*3.6,'kg/h','Multiplica por la masa molar para obtener g/s. Cada g/s equivale a 3,6 kg/h.'],
+    'kg/h':[x/(3.6*m),'mol/s','Convierte el caudal de kg/h a g/s dividiéndolo entre 3,6. Luego divide entre la masa molar en g/mol.']
+  })[u];
+  $('mol-output').value=x>=0&&Number.isFinite(amount)?molFormat(amount)+' '+symbol:'Usa un valor finito mayor o igual a cero.';
+  $('mol-how').textContent=rule;
+}
+$('mol-input').addEventListener('input',molConvert);
+$('mol-unit').addEventListener('change',molConvert);
+$('mol-species').addEventListener('change',molReset);
+$('mol-get').addEventListener('click',async()=>{
+  if(molMass){molReset();$('mol-species').focus();return;}
+  const key=$('mol-species').value,version=++molVersion;
+  $('mol-get').disabled=true;labMessage('mol-status','Consultando '+molSubstances[key][0].toLowerCase()+'…');
+  try{
+    const mass=await molFetch(key);
+    if(version!==molVersion)return;
+    molMass=mass;
+    $('mol-data').replaceChildren(item('strong',molDisplay(key)),item('span','CAS '+molSubstances[key][1]),item('strong',molFormat(mass)+' g/mol'));
+    $('mol-result').hidden=false;
+    molConvert();
+    labMessage('mol-status');
+    $('mol-get').textContent='Consultar otra sustancia';
+  }catch{
+    if(version!==molVersion)return;
+    labMessage('mol-status','No se pudo validar la masa molar de esta sustancia. Reintenta la consulta. El resto del tema sigue disponible.',true);
+  }finally{
+    if(version===molVersion)$('mol-get').disabled=false;
+  }
+});
+let gasMasses=null,gasLoading=false,gasValues,gasMetrics;
+function gasRender(){
+  const show=activity.type==='reactor-combustion';
+  $('methane-lab').hidden=!show;
+  $('methane-data').hidden=true;
+  if(!show)return;
+  $('methane-get').hidden=!!gasMasses;
+  $('methane-get').disabled=gasLoading||!gasMetrics;
+  if(!gasMetrics){labMessage('methane-status','Corrige los datos del ejercicio para ver el balance.',true);return;}
+  if(gasLoading){labMessage('methane-status','Consultando las cinco masas molares…');return;}
+  labMessage('methane-status');
+  if(!gasMasses)return;
+  const [fuel,oxygen]=gasValues;
+  const nitrogen=gasMetrics.get('N₂ inerte');
+  const before=[fuel,oxygen,nitrogen,0,0];
+  const after=['CH₄ remanente','O₂ remanente','N₂ inerte','CO₂ producido','H₂O producida'].map(label=>gasMetrics.get(label));
+  if(!after.every(Number.isFinite)){labMessage('methane-status','No se pudo leer el balance molar.',true);return;}
+  let sumIn=0,sumOut=0;
+  $('methane-rows').replaceChildren(...gasKeys.map((key,i)=>{
+    const m=gasMasses[i],input=before[i]*m,output=after[i]*m;
+    sumIn+=input;sumOut+=output;
+    const tr=item('tr'),th=item('th'),link=molLink(key);
+    link.textContent=molDisplay(key);link.title=molSubstances[key][0];th.scope='row';th.append(link);
+    tr.append(th,...[m,input,output].map(v=>item('td',molFormat(v))));
+    return tr;
+  }));
+  const total=item('tr'),head=item('th','Total');
+  head.scope='row';head.colSpan=2;
+  total.append(head,item('td',molFormat(sumIn)),item('td',molFormat(sumOut)));
+  $('methane-totals').replaceChildren(total);
+  const difference=Math.abs(sumIn-sumOut);
+  $('methane-check').textContent=(difference<=1e-10*sumIn?'La masa total se conserva. ':'Diferencia del balance con las masas tabuladas de '+molFormat(difference)+' g/s. ')+
+    'Cada flujo en mol/s se multiplica por su masa molar en g/mol. '+(after[3]>0?
+    'El oxígeno consumido aporta parte de la masa del CO₂ y del vapor de agua.':'Sin conversión, los reactivos salen con el mismo caudal con el que entran.');
+  $('methane-data').hidden=false;
+}
+function gasUpdate(values,solution){
+  gasValues=values;
+  gasMetrics=solution&&activity.type==='reactor-combustion'?new Map(solution.metrics.map(m=>[m.label,m.value])):null;
+  gasRender();
+}
+$('methane-get').addEventListener('click',async()=>{
+  if(gasLoading||!gasMetrics)return;
+  gasLoading=true;gasRender();
+  try{
+    gasMasses=await Promise.all(gasKeys.map(molFetch));
+    gasLoading=false;gasRender();
+  }catch{
+    gasLoading=false;gasRender();
+    if(activity.type==='reactor-combustion')labMessage('methane-status','No se pudieron validar las cinco masas molares. Puedes reintentar o continuar con el balance molar.',true);
+  }
+});
+
 // El navegador solo consulta las dos ciudades elegidas cuando se pulsa Comparar.
 const airPlaces=[
   ['Lima',-12.0464,-77.0428],['Arequipa',-16.3989,-71.535],
@@ -898,7 +1065,7 @@ const airFormat=new Intl.NumberFormat('es-PE',{maximumFractionDigits:2});
 const airTime=new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'});
 const airCases=new Map();
 let airRequest=null,airReadings=[],airChartSource=null;
-function airMessage(id,msg='',error=false){
+function labMessage(id,msg='',error=false){
   const text=$(id);
   text.textContent=msg;
   text.dataset.error=String(error);
@@ -911,8 +1078,8 @@ function airClear(){
   $('air-query').setAttribute('aria-busy','false');
   $('air-data').hidden=true;
   airReadings=[];
-  airMessage('air-status');
-  airMessage('air-feedback');
+  labMessage('air-status');
+  labMessage('air-feedback');
 }
 airSelects.forEach((select,i)=>{
   select.replaceChildren(...airPlaces.map(([city],n)=>new Option(city,n)));
@@ -972,7 +1139,7 @@ $('air-query').addEventListener('submit',async e=>{
   airClear();
   const places=airSelects.map(select=>airPlaces[select.selectedIndex]);
   if(places[0]===places[1]){
-    airMessage('air-status','Selecciona dos ciudades distintas para comparar sus condiciones.',true);
+    labMessage('air-status','Selecciona dos ciudades distintas para comparar sus condiciones.',true);
     return;
   }
   const url=new URL('https://api.open-meteo.com/v1/forecast');
@@ -985,7 +1152,7 @@ $('air-query').addEventListener('submit',async e=>{
   $('air-query').setAttribute('aria-busy','true');
   $('air-fetch').disabled=true;
   $('air-fetch').textContent='Consultando…';
-  airMessage('air-status','Consultando el aire exterior de '+places.map(p=>p[0]).join(' y ')+'…');
+  labMessage('air-status','Consultando el aire exterior de '+places.map(p=>p[0]).join(' y ')+'…');
   try{
     const res=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
     if(!res.ok)throw Error(res.status===429?'Se alcanzó el límite de consultas. Prueba de nuevo en unos minutos.':'El servicio meteorológico no está disponible en este momento.');
@@ -995,11 +1162,11 @@ $('air-query').addEventListener('submit',async e=>{
       throw Error('Las lecturas no corresponden al mismo momento. Vuelve a consultar.');
     airReadings=rows.map((r,i)=>airReading(r,places[i],i));
     airCompare();
-    airMessage('air-status');
+    labMessage('air-status');
   }catch(err){
     if(airRequest!==controller)return;
     const msg=controller.signal.aborted?'La consulta tardó demasiado.':err.name==='Error'?err.message:'No se pudo conectar con Open-Meteo.';
-    airMessage('air-status',msg+' Puedes seguir con los datos manuales.',true);
+    labMessage('air-status',msg+' Puedes seguir con los datos manuales.',true);
   }finally{
     clearTimeout(timeout);
     if(airRequest===controller){
@@ -1012,7 +1179,7 @@ $('air-query').addEventListener('submit',async e=>{
 });
 const airSelection=()=>airReadings[airRadios[1].checked?1:0];
 function airOptions(){
-  airMessage('air-feedback');
+  labMessage('air-feedback');
   if(activity.chart!=='air'||!airReadings.length)return;
   const r=airSelection();
   const notes={
@@ -1027,7 +1194,7 @@ function airOptions(){
   $('air-use').setAttribute('aria-label','Aplicar el aire de '+r.city+' al ejercicio');
 }
 airRadios.forEach(r=>r.addEventListener('change',airOptions));
-function airFocus(id){
+function labFocus(id){
   const el=$(id);
   el.tabIndex=-1;
   el.focus({preventScroll:true});
@@ -1037,7 +1204,7 @@ function airNotice(id,r,text){
   const el=$(id),back=item('button','Volver a la comparación');
   back.type='button';
   back.className='air-back';
-  back.addEventListener('click',()=>airFocus('aire-local'));
+  back.addEventListener('click',()=>labFocus('aire-local'));
   const credit=item('a','Open-Meteo');
   credit.href='https://open-meteo.com/';
   credit.target='_blank';
@@ -1049,7 +1216,7 @@ function activeReading(){
   const r=airSelection();
   if(!r||activity.chart!=='air')return null;
   if(Date.now()-r.stamp>2*3600000){
-    airMessage('air-feedback','Actualiza las lecturas antes de aplicarlas. Pulsa Comparar.',true);
+    labMessage('air-feedback','Actualiza las lecturas antes de aplicarlas. Pulsa Comparar.',true);
     return null;
   }
   return r;
@@ -1064,7 +1231,7 @@ $('air-plot').addEventListener('click',()=>{
   $('chart-pressure').dispatchEvent(new Event('input'));
   airChartSource=r;
   airNotice('air-chart-note',r,'Lectura independiente del ejercicio');
-  airFocus('air-chart-note');
+  labFocus('air-chart-note');
 });
 for(const id of ['chart-x','chart-y','chart-pressure','weekly-graph']){
   $(id).addEventListener(id==='weekly-graph'?'click':'input',()=>{airChartSource=null;$('air-chart-note').hidden=true;});
@@ -1092,14 +1259,14 @@ function airApply(r){
   for(const [i,v] of changes)inputs[i].value=v;
   airCases.set(activity,{r,changes});
   calculate();
-  if(!$('air-origin').hidden)airFocus('air-origin');
+  if(!$('air-origin').hidden)labFocus('air-origin');
 }
 $('air-use').addEventListener('click',()=>{
   const r=activeReading();
   if(!r)return;
-  airMessage('air-feedback');
+  labMessage('air-feedback');
   try{airApply(r);}
-  catch(err){airMessage('air-feedback',err.message+' Se conservaron los datos del ejercicio.',true);}
+  catch(err){labMessage('air-feedback',err.message+' Se conservaron los datos del ejercicio.',true);}
 });
 function airProvenance(keepChart){
   if(!keepChart){airChartSource=null;$('air-chart-note').hidden=true;}
@@ -1281,6 +1448,7 @@ function calculate({keepChart=false}={}) {
   renderBalanceSheet(solution.balance);
   renderOverview(values,solution);
   renderDiagramValues(values,solution);
+  gasUpdate(values,solution);
   refreshGuide(solution);
   renderCycle(solution.cycle);
   if(!keepChart)setChartCase(activity.chart, { point:solution.chartPoint, airChart:solution.airChart });
@@ -1319,6 +1487,7 @@ function error(message) {
   renderBalanceSheet(null);
   renderOverview();
   renderDiagramValues();
+  gasUpdate();
   renderCycle(null);
   refreshGuide(null);
 }
@@ -1383,6 +1552,7 @@ function activate(index, { focus = false, writeUrl = false } = {}) {
   $('lesson-theory-title').textContent = theoryTitle;
   $('lesson-concept').textContent = concept;
   showEquation($('lesson-equations'),equations);
+  molUpdate(index+1);
   renderChemistry($('chemistry-theory'), index + 1);
   renderVisualLesson(index+1);
   const detail = ampliacion[index + 1];
@@ -1487,18 +1657,26 @@ $('weekly-compare').addEventListener('change', ()=>calculate({keepChart:true}));
 
 function fromHash() {
   if(location.hash==='#aire-local')return 2;
+  if(location.hash==='#mol-lab')return 4;
   const match = location.hash.match(/^#semana-(\d+)$/);
   return match && lessons[Number(match[1])-1] ? Number(match[1])-1 : null;
+}
+function openMolarLab(){
+  selectPage('course');
+  selectLessonView('theory');
+  activate(4);
+  requestAnimationFrame(()=>labFocus('mol-lab'));
 }
 function openAirLab(){
   selectPage('course');
   selectLessonView('practice');
   caseChoices.set(2,0);
   activate(2);
-  requestAnimationFrame(()=>airFocus('aire-local'));
+  requestAnimationFrame(()=>labFocus('aire-local'));
 }
 addEventListener('hashchange', () => {
   if(location.hash==='#aire-local'){openAirLab();return;}
+  if(location.hash==='#mol-lab'){openMolarLab();return;}
   const index = fromHash();
   if (index !== null) { selectPage('course'); activate(index); }
   else if (location.hash === '#inicio' || !location.hash) selectPage('home');
@@ -1511,9 +1689,12 @@ addEventListener('hashchange', () => {
 $('count').textContent = available.length;
 selectLessonView(location.hash==='#weekly-exercises'?'practice':'theory');
 selectPage(fromHash() !== null || ['#curso','#modulos','#semanas','#weekly-exercises'].includes(location.hash) ? 'course' : location.hash === '#referencias' || location.hash.startsWith('#ref-') ? 'references' : 'home');
-if(location.hash!=='#aire-local')activate(fromHash() ?? 0);
 if(location.hash==='#aire-local')openAirLab();
-else if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
+else if(location.hash==='#mol-lab')openMolarLab();
+else{
+  activate(fromHash() ?? 0);
+  if (fromHash() !== null) requestAnimationFrame(() => $('semanas').scrollIntoView());
+}
 
 import('./src/maquetas.mjs?v=taller-4').then(module => {
   plant = module;

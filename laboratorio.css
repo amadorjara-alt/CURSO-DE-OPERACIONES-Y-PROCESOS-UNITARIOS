@@ -397,3 +397,36 @@ body[data-page="course"] #semanas,body[data-page="references"] #referencias{padd
 }
 
 .air-back{background:transparent;color:#91e8dc;border:0;padding:0}
+
+.molar{margin:20px 0;padding:20px;background:linear-gradient(125deg,#102e40,#0c1d2d);border:1px solid #38677a;border-radius:12px}
+.molar p,.lesson-theory .molar p:not(.eyebrow){max-width:none;margin:10px 0 0;line-height:1.5;font-size:.95rem;color:#c6d9e6}
+.molar .eyebrow{color:#7ce9dc;font-size:.74rem;margin:0 0 4px}
+#mol-title,#methane-title{margin:0 0 12px;color:#edf8ff;font-size:1.2rem}
+.mol-head,.mol-convert{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.molar label{font-size:.86rem;color:#bed7e8;display:grid;gap:5px;flex:1 1 180px;min-width:0}
+.mol-head label{max-width:440px}
+.molar button,.molar select,.molar input{min-height:43px;margin:0;font-size:.93rem;min-width:0;max-width:100%}
+.molar button:disabled{opacity:.6;cursor:wait}
+.molar [role=status]:empty{display:none}
+.molar [role=status][data-error=true]{color:#ffbd9c!important}
+.mol-convert{margin:14px 0}
+.mol-convert label{flex:1 1 125px}
+#mol-data{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 19px;font-size:.95rem;color:#bfd5e5;border-top:1px solid #34526a;padding-top:14px}
+#mol-data strong{font-size:1.22rem;color:#84efe1}
+#mol-output{background:#133b41;color:#a5fff0;font-variant-numeric:tabular-nums;flex:2 1 245px;border-radius:8px;padding:10px 13px;font-size:1.04rem;font-weight:700;overflow-wrap:anywhere}
+.molar .mol-source,.lesson-theory .molar p.mol-source{font-size:.85rem;color:#a9c0d1;margin-top:15px}
+.molar a{text-decoration:underline;text-underline-offset:3px}
+#methane-lab .mol-head{justify-content:space-between;align-items:center}
+#methane-data{margin-top:14px}
+#methane-data .case-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#methane-data tfoot{color:#a4f8ea;font-weight:700;background:#13383d}
+#methane-check{border-left:3px solid #5fe2cf;padding:10px;background:#0c1c2b}
+@media(max-width:550px){
+  .molar{padding:13px}
+  .molar .mol-head button,.molar .mol-head label{width:100%;flex-basis:100%}
+  #methane-data .case-table{font-size:13px}
+  #methane-data .case-table :is(th,td){padding:7px 3px}
+}
+
+.molar{scroll-margin-top:1rem}
+.welcome a[href="#mol-lab"]{margin-top:8px}
